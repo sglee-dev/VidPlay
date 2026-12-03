@@ -227,10 +227,10 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// '자동(최고 화질)'은 1440p 까지. 4K 60fps 는 PC 에 따라 디코딩이 못 따라가 검은 화면이 되므로
-    /// 화질 메뉴에서 직접 골랐을 때만 쓴다.
+    /// '자동'은 항상 가장 높은 화질(4K 포함). 중계기가 미리 받아 두므로 4K 도 끊기지 않는다.
+    /// PC 가 따라가지 못해 8초 동안 재생이 안 되면 WatchStart 가 한 단계씩 낮춘다.
     /// </summary>
-    private const int AutoMaxHeight = 1440;
+    private const int AutoMaxHeight = 0;   // 0 = 제한 없음 (최고 화질)
     private static int AutoHeight(int chosen) => chosen <= 0 ? AutoMaxHeight : chosen;
 
     private DispatcherTimer? _ytWatch;
@@ -273,7 +273,7 @@ public partial class MainWindow
             if (CurrentItem != item || _ytChoice != c) return;
             // 영상 · 소리가 따로 오는 두 스트림을 맞추려면 넉넉한 버퍼가 필요하다.
             // 1.5초면 libvlc 가 소리 시계를 계속 다시 맞추며(무음 삽입 · 버림) 소리가 끊기고, 배속 재생 때 더 심해진다.
-            var opts = new List<string> { ":network-caching=1500", ":http-reconnect" };
+            var opts = new List<string> { ":network-caching=3000", ":http-reconnect" };
             // 유튜브는 한 번에 받는 요청을 느리게 보낸다 → 이 PC 안의 중계기가 4MB 구간으로 나눠 빠르게 받아 넘긴다.
             string Via(YtFormat f) => f.IsHls ? f.Url : Relay.Register(f.Url, v.UserAgent);
             if (c.Audio != null) opts.Add(":input-slave=" + Via(c.Audio));
@@ -311,6 +311,32 @@ public partial class MainWindow
         item.Yt = null;
         PlayYouTube(item, Math.Max(0, CurrentTime()));
         return true;
+    }
+
+    // ---------- 소리 감시 ----------
+    private int _audioDrops;                 // libvlc 로그 "buffer too late ... dropped" 수 (Log 이벤트에서 셈)
+    private int _audioDropsSeen;
+    private DateTime _audioCheckAt, _lastAudioResync;
+
+    /// <summary>
+    /// 2초마다 '늦어서 버려진 소리 조각' 수를 본다. 20개가 넘으면(소리가 거의 안 나오는 상태)
+    /// 지금 자리로 다시 이동해 영상 · 소리를 맞춘다. 같은 영상에서 6초에 한 번까지만.
+    /// 영상과 소리가 따로 오는 유튜브에서, 영상(4K 등) 데이터가 많아 소리가 밀릴 때를 막는다.
+    /// </summary>
+    private void CheckAudioDrops()
+    {
+        var now = DateTime.UtcNow;
+        if (now - _audioCheckAt < TimeSpan.FromSeconds(2)) return;
+        _audioCheckAt = now;
+        int total = Volatile.Read(ref _audioDrops);
+        int recent = total - _audioDropsSeen;
+        _audioDropsSeen = total;
+        if (recent < 20 || !_mp.IsPlaying || _keyHoldActive && _rewindTimer != null) return;
+        if (now - _lastAudioResync < TimeSpan.FromSeconds(6)) return;
+        _lastAudioResync = now;
+        Trace.WriteLine($"[audio] {recent} late audio blocks dropped in 2s -> resync at {_mp.Time}");
+        _mp.Time = _mp.Time;   // 같은 자리로 이동: 버퍼를 비우고 영상 · 소리를 다시 맞춘다
+        _lastVlcTime = -1;
     }
 
     // ---------- 영상 속 광고 · 홍보 구간 건너뛰기 (SponsorBlock) ----------
@@ -360,7 +386,19 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            if (CurrentItem == item) ShowToast("closed-captioning", ex is InvalidOperationException ? ex.Message : "자막을 불러오지 못했습니다");
+            if (CurrentItem != item) return;
+            // 자동 번역은 유튜브가 자주 막는다 → 영상 원래 언어 자막(사람이 올린 것 → 자동 생성)으로 대신 보여 준다
+            if (c.Kind == YtCaptionKind.AutoTranslated
+                && (v.Captions.FirstOrDefault(x => x.Kind == YtCaptionKind.Manual && (v.Language == null || Languages.Same(x.Lang, v.Language)))
+                    ?? v.Captions.FirstOrDefault(x => x.Kind == YtCaptionKind.AutoOriginal)
+                    ?? v.Captions.FirstOrDefault(x => x.Kind == YtCaptionKind.Manual)) is { } orig)
+            {
+                ShowToast("closed-captioning", "자동 번역이 막혀 원래 언어 자막으로 보여 줍니다");
+                await LoadYtCaptionAsync(orig, quiet: true);
+                if (_ytCaption == orig) ShowToast("closed-captioning", "자막: " + orig.Label);
+                return;
+            }
+            ShowToast("closed-captioning", ex is InvalidOperationException ? ex.Message : "자막을 불러오지 못했습니다");
         }
     }
 

@@ -183,8 +183,10 @@ public partial class MainWindow
     {
         uint w = 0, h = 0;
         try { if (!_mp.Size(0, ref w, ref h)) return; } catch { return; }
-        if (w > 0 && h > 0) ApplyVideoShape((int)w, (int)h);
+        if (w <= 0 || h <= 0) return;
+        ApplyVideoShape((int)w, (int)h);
     }
+
 
     private void ApplyVideoShape(int w, int h)
     {
@@ -213,7 +215,8 @@ public partial class MainWindow
     /// </summary>
     private void FitLandscape()
     {
-        if (IsPortraitVideo || _videoW <= 0 || _fullscreen || _mini || WindowState != WindowState.Normal || !_settings.FitWindowToVideo) return;
+        if (IsPortraitVideo || _videoW <= 0 || _fullscreen || _mini || WindowState != WindowState.Normal || !_settings.FitWindowToVideo)
+        { System.Diagnostics.Trace.WriteLine($"[fit] skip: portrait={IsPortraitVideo} v={_videoW} full={_fullscreen} mini={_mini} state={WindowState} fit={_settings.FitWindowToVideo}"); return; }
         // 창 이동 · 막대 애니메이션 중이면 크기가 아직 바뀌는 중이다 → 끝난 뒤 다시
         if (_chromeAnimating > 0) { DispatcherTimer.RunOnce(FitLandscape, TimeSpan.FromMilliseconds(80)); return; }
         if (Screens.ScreenFromWindow(this)?.WorkingArea is not { } area) return;
@@ -240,6 +243,7 @@ public partial class MainWindow
         int fw = (int)(newW * s) + ex, fh = (int)(newH * s) + ey;
         int x = Math.Clamp(area.X + (area.Width - fw) / 2, area.X, Math.Max(area.X, area.Right - fw));
         int y = Math.Clamp(area.Y + (area.Height - fh) / 2, area.Y, Math.Max(area.Y, area.Bottom - fh));
+        System.Diagnostics.Trace.WriteLine($"[fit] landscape {_videoW}x{_videoH}: chrome {chromeW:0}x{chromeH:0} -> window {newW:0}x{newH:0}");
         MoveWindow(newW, newH, new PixelPoint(x, y));
     }
 
@@ -452,7 +456,8 @@ public partial class MainWindow
     private bool CropFitsVideo(string crop)
     {
         if (_videoW <= 0 || _videoH <= 0) return false;
-        var p = crop.Split(':');
+        // "가로:세로"(비율) 또는 "가로x세로+X+Y"(구워진 띠 자르기) 두 형식
+        var p = crop.Split('+')[0].Split(':', 'x');
         if (p.Length != 2 || !double.TryParse(p[0], out var cw) || !double.TryParse(p[1], out var ch) || cw <= 0 || ch <= 0) return false;
         double va = (double)_videoW / _videoH, ca = cw / ch;
         return 1 - Math.Min(va, ca) / Math.Max(va, ca) <= 0.15;
@@ -485,6 +490,7 @@ public partial class MainWindow
         {
             double va = (double)_videoW / _videoH, aa = aw / ah;
             double lost = 1 - Math.Min(va, aa) / Math.Max(va, aa);   // 잘려 나가는 비율
+            // 영상 자체에 들어 있는 검은 띠(원본)는 그대로 둔다. 플레이어가 만드는 여백만 15% 안에서 채운다.
             if (lost > 0.004 && lost <= 0.15) crop = $"{(int)Math.Round(aw)}:{(int)Math.Round(ah)}";
         }
         _fillActive = crop != null;

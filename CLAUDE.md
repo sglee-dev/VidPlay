@@ -49,7 +49,7 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 - 버전은 `Directory.Build.props` 한 곳. 릴리스 = 버전 올리기 + `CHANGELOG.md` + `v<버전>` 태그 push (GitHub Actions 가 설치 파일을 Release 에 올림).
 - 자동 업데이트는 `UpdateChecker.Owner/Repo` (`sglee-dev/VidPlay`) 의 **공개** Release 를 본다. 저장소가 비공개면 업데이트 확인이 동작하지 않는다.
 
-## 현재 상태 (2026-12-03 기준)
+## 현재 상태 (2026-12-03 저녁 기준)
 
 - 저장소: https://github.com/sglee-dev/VidPlay (**공개**, main). 커밋 작성자는 GitHub noreply 주소.
 - **v0.1.0 릴리스 공개됨**: `VidPlay-Setup-0.1.0.exe` (74,860,979 바이트, sha256 `fd6c4df3…9e1f`). GitHub Actions 빌드 성공(main, 태그 둘 다).
@@ -57,8 +57,16 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 - 문서 완료: README(스크린샷 `docs/images/`), docs/DEV-SETUP·ARCHITECTURE·SUBTITLES·RELEASING·BUILD, CONTRIBUTING, THIRD_PARTY_NOTICES, licenses/LGPL-2.1.txt.
 - 두 번째 PC(DESKTOP-7RGI27M)에서 `setup-dev.ps1` 끝까지 성공: 테스트 32개 통과, 빌드, 설치 파일 생성.
 - 64비트 libvlc 만 넣도록 바꿈(`VlcWindowsX86Enabled=false`) → 설치 파일 약 55MB. 게시본을 실행해 libvlc 로드까지 확인함. 실제 재생은 아직(이 PC 에 테스트 영상 없음).
-- 유튜브 재생 추가(브랜치 youtube-playback, 2026-12-03 커밋): 자동 시험(세로 2 · 가로 1 영상, 전체 화면 · 최대화 · 대기열 · 설정 · 이동)으로 검은 여백 0, 재생 끊김 없음, 오류 0 확인. 처음 확인 — yt-dlp 첫 내려받기 창, 세로 드라마 1080p 재생, 세로 창 맞춤, 제목 전체 표시, 새 컨트롤 막대, 오른쪽 위 전체 화면 버튼 → Esc 로 복귀, 화면 가운데 시작, 3초 뒤 영상만 보이기 → 마우스로 다시 보이기.
-  아직 확인 못 함: 실제 마우스 · 키보드로 길게 눌러 배속 · 되감기, 더빙 음성 바꾸기, 자막 · 자동 번역, 브라우저에서 끌어놓기, Ctrl+V. 4K 60fps 는 이 PC 에서 검은 화면 → 자동은 1440p 까지 + 8초 감시로 낮춤.
+- **유튜브 재생 · 화면 개선: 브랜치 `youtube-playback`** (main 에 아직 합치지 않음, GitHub 에 push 됨). 다른 PC 에서 이어 하려면:
+  `git fetch` → `git switch youtube-playback` → `.\scripts\setup-dev.ps1 -SkipInstaller`
+  - 자동 시험으로 확인함 (세로 드라마 3개 · 가로 BBB · Rick 4:3): 전체 화면 · Esc · 최대화(세로는 세로 최대화) · 대기열 · 설정 화면 넓힘 · 미니(I) · 극장(T) · ← → 이동 · 캡처 버튼에서 검은 여백 0, 화면 바뀔 때 영상 · 소리 계속 재생, 앱 오류 0.
+  - 원본 영상에 구워진 검은 띠는 **그대로 보여 준다** (사용자 결정 — 자동 제거 기능은 만들었다가 뺐다).
+  - '자동' 화질 = 최고(4K 포함). 8초 동안 재생이 안 흐르면 한 단계 낮춤(`WatchStart`).
+  - 유튜브는 한 번에 받는 요청을 느리게 보낸다 → `ChunkedRelay` 가 2MB 블록 6개 미리 받기 + 256MB 메모리 캐시. 버퍼 `network-caching=3000`.
+  - **진행 중이던 문제(마지막 작업)**: 4K 에서 소리 조각이 계속 '늦어서 버려지는'(buffer too late) 현상 → 소리 안 남. 미리 받기 3→6, 버퍼 1.5→3초, 소리 감시(`CheckAudioDrops`: 2초에 20개 넘게 버려지면 같은 자리로 다시 이동해 맞춤) 넣음. 결과는 아래 '다음에 할 일 1'.
+  - 개발 빌드(Debug)만 `%APPDATA%\VidPlay\trace.log` 에 `[play]`(2초마다 시각) · `[vlc ...]` · `[relay]` · `[yt]` · `[audio]` · `[fit]` 를 남긴다 → 끊김 · 소리 문제 추적용.
+  - 아직 실제 입력으로 확인 못 함: 마우스 · 키보드 길게 눌러 배속(소리도 빠르게) · ← 되감기, 더빙 음성 바꾸기, 자동 번역 자막(유튜브가 429 로 자주 막음 → 원래 언어 자막으로 대신), 브라우저에서 끌어놓기, Ctrl+V.
+  - 자동 시험 도구(PowerShell, UI Automation · PostMessage)는 저장소에 없다. 키는 **본창 하나에만** 보내야 한다(두 창에 보내면 두 번 처리됨). 영상을 클릭하는 시험은 정보가 보일 때 일시정지를 일으킨다.
 - 실제 실행으로 확인함: 앱 안 재생, 같은 이름 자막 자동 표시, 길게 눌러 2배속, 톱니바퀴 메뉴, 단축키, 다크 모드, 설정 화면, 전체 화면, 미니 플레이어, Release 게시 빌드.
 - 아직 확인 못 함:
   - 설치 파일로 실제 설치 / 제거, '연결 프로그램' 등록
@@ -68,9 +76,11 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 
 ## 다음에 할 일 (추천 순서)
 
-1. 설치 파일로 설치 → 여러 형식 영상(mkv, HEVC, 오디오 여러 개, 내장 자막) 재생 점검
-2. 버전 0.1.1 로 올려 자동 업데이트 전체 흐름 확인 (`docs/RELEASING.md`) — 32비트 libvlc 제거도 여기 함께 실림
-3. 이후 후보: 코드 서명, 영어 UI, 재생 목록 저장, 자막 검색
+1. **[미해결] 4K 에서 소리가 안 나옴** — 2026-12-03 마지막 측정: 4K(BBB) 20초 동안 소리 조각 1481개 버려짐, 소리 감시가 처음에 한 번 맞춘 뒤에도 계속 버려짐. 1080p 이하 드라마는 정상이었음. 다음 방법: trace.log 의 `buffer too late` 수와 `[audio]` 다시 맞춤 횟수를 본다. 계속 많으면 소리를 영상과 따로 받는 `:input-slave` 대신 HLS(m3u8, 영상+소리 한 묶음) 재생이나 4K 에서 소리 스트림을 먼저 받는 방법을 검토.
+2. 실제 마우스 · 키보드로 길게 눌러 2/3배속(소리 포함) · ← 되감기 확인
+3. `youtube-playback` 브랜치를 main 에 합치기 → 0.2.0 릴리스 (`docs/RELEASING.md`)
+4. 설치 파일로 설치 → 여러 형식 영상(mkv, HEVC, 오디오 여러 개, 내장 자막) 재생 점검
+5. 이후 후보: 코드 서명, 영어 UI, 재생 목록 저장, 자막 검색
 
 ## 테스트용 영상
 

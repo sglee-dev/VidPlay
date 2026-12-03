@@ -43,8 +43,31 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 - 버전은 `Directory.Build.props` 한 곳. 릴리스 = 버전 올리기 + `CHANGELOG.md` + `v<버전>` 태그 push (GitHub Actions 가 설치 파일을 Release 에 올림).
 - 자동 업데이트는 `UpdateChecker.Owner/Repo` (`sglee-dev/VidPlay`) 의 **공개** Release 를 본다. 저장소가 비공개면 업데이트 확인이 동작하지 않는다.
 
-## 현재 상태 (2026-12-03, v0.1.0)
+## 현재 상태 (2026-12-03 기준)
 
+- 저장소: https://github.com/sglee-dev/VidPlay (**공개**, main). 커밋 작성자는 GitHub noreply 주소.
+- **v0.1.0 릴리스 공개됨**: `VidPlay-Setup-0.1.0.exe` (74,860,979 바이트, sha256 `fd6c4df3…9e1f`). GitHub Actions 빌드 성공(main, 태그 둘 다).
+  앱이 보는 `releases/latest` API 에서 로그인 없이 읽히는 것까지 확인함.
+- 문서 완료: README(스크린샷 `docs/images/`), docs/DEV-SETUP·ARCHITECTURE·SUBTITLES·RELEASING·BUILD, CONTRIBUTING, THIRD_PARTY_NOTICES, licenses/LGPL-2.1.txt.
 - 실제 실행으로 확인함: 앱 안 재생, 같은 이름 자막 자동 표시, 길게 눌러 2배속, 톱니바퀴 메뉴, 단축키, 다크 모드, 설정 화면, 전체 화면, 미니 플레이어, Release 게시 빌드.
-- 아직 확인 못 함: 설치 파일로 설치, 실제 GitHub Release 를 통한 업데이트, 파일 연결, H.264 mp4 외 형식(mkv/HEVC/AV1 등), 오디오 트랙 전환(테스트 영상에 오디오 없음).
-- 할 일 후보: 위 항목 검증, 코드 서명, 영어 UI.
+- 아직 확인 못 함:
+  - 설치 파일로 실제 설치 / 제거, '연결 프로그램' 등록
+  - 자동 업데이트 끝까지 (0.1.0 설치 → 0.1.1 릴리스 → 업데이트 창 → 설치 → 재시작)
+  - H.264 mp4 외 형식(mkv/HEVC/AV1/avi 등), 오디오 트랙 전환(테스트 영상에 오디오 없음)
+  - `scripts/setup-dev.ps1` 을 깨끗한 새 PC 에서 실행 (구문 검사만 함)
+
+## 다음에 할 일 (추천 순서)
+
+1. 새 PC 에서 `scripts/setup-dev.ps1` 실행해 보고 막히는 곳 고치기
+2. 설치 파일로 설치 → 여러 형식 영상(mkv, HEVC, 오디오 여러 개, 내장 자막) 재생 점검
+3. 버전 0.1.1 로 올려 자동 업데이트 전체 흐름 확인 (`docs/RELEASING.md`)
+4. 이후 후보: 코드 서명, 영어 UI, 재생 목록 저장, 자막 검색
+
+## 테스트용 영상
+
+저장소에는 영상이 없다. Big Buck Bunny (CC BY 3.0, https://peach.blender.org/download/) 를 받아
+`samples/private/` (git 무시 폴더) 에 두고, 같은 이름의 `.srt` 를 만들어 자막 자동 표시를 확인한다.
+
+## 이번 작업 기록
+
+첫 개발 과정 대화 기록은 작성자 PC 바탕화면의 `(대화 기록 PDF — 이름 대외비)` 에 있다 (저장소에는 넣지 않음).

@@ -24,6 +24,8 @@ public sealed class PlayItem : INotifyPropertyChanged
     /// <summary>yt-dlp 로 얻은 유튜브 영상 정보. 스트림 주소는 몇 시간 뒤 만료되므로 ResolvedAt 으로 판단한다.</summary>
     public YtVideo? Yt { get; set; }
     public DateTime ResolvedAt { get; set; }
+    /// <summary>이 영상은 HLS 로 열리지 않았다 (따로 받는 방식으로 재생).</summary>
+    public bool HlsFailed { get; set; }
     public bool YtFresh => Yt != null && DateTime.UtcNow - ResolvedAt < TimeSpan.FromHours(4);
 
     public string Title

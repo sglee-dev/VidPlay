@@ -102,7 +102,7 @@ public partial class MainWindow
         _mp.LengthChanged += (_, e) => { var l = e.Length; UI(() => OnLength(l)); };
 
         SetVolume(_settings.Volume, toast: false);
-        _mp.Mute = _settings.Muted;
+        ApplyAudioState();
         UpdateVolumeIcon();
 
         QueueList.ItemsSource = _queue;
@@ -338,6 +338,7 @@ public partial class MainWindow
 
         UpdateFill();   // 새 영상: 확대(채우기)를 풀고 크기를 알게 되면 다시 계산
         _ytRetried = false;
+        ApplyAudioState();   // 소리 장치가 새로 만들어지면 볼륨 · 음소거를 잊으므로 재생 시작마다 다시 적용
         _skipSegs = Array.Empty<SkipSegment>();
         if (_settings.AutoLoadSubtitles && !item.IsYouTube)
             foreach (var s in SubtitleParser.FindSidecars(item.Path)) LoadExternalSubtitle(s, select: _extSub == null, quiet: true);
@@ -508,6 +509,7 @@ public partial class MainWindow
     private void OnPlaying()
     {
         _ytRetried = false;
+        ApplyAudioState();   // 소리 장치가 새로 만들어지면 볼륨 · 음소거를 잊으므로 재생 시작마다 다시 적용
         BufferBox.IsVisible = false;
         UpdatePlayIcon();
     }
@@ -699,11 +701,10 @@ public partial class MainWindow
     private void SetVolume(int v, bool toast)
     {
         v = Math.Clamp(v, 0, 100);
-        _mp.Volume = v;
-        if (v > 0 && _mp.Mute) _mp.Mute = false;
         VolBar.Value = v / 100.0;
         _settings.Volume = v;
-        _settings.Muted = _mp.Mute;
+        if (v > 0) _settings.Muted = false;   // 소리를 올리면 음소거 풀기 (유튜브와 같음)
+        ApplyAudioState();
         UpdateVolumeIcon();
         if (toast) ShowToast(v == 0 ? "speaker-x" : v < 40 ? "speaker-low" : "speaker-high", $"{v}%");
         SaveSettings();
@@ -711,11 +712,27 @@ public partial class MainWindow
 
     private void ToggleMute()
     {
-        _mp.Mute = !_mp.Mute;
-        _settings.Muted = _mp.Mute;
+        // 기준은 앱 설정(_settings.Muted). libvlc 의 Mute 값은 소리 장치가 새로 만들어질 때(새 영상 등) 잊혀서
+        // 그 값을 뒤집으면 아이콘과 실제 소리가 거꾸로 될 수 있다.
+        _settings.Muted = !_settings.Muted;
+        ApplyAudioState();
         UpdateVolumeIcon();
-        ShowToast(_mp.Mute ? "speaker-x" : "speaker-high", _mp.Mute ? "음소거" : $"{_settings.Volume}%");
+        ShowToast(_settings.Muted ? "speaker-x" : "speaker-high", _settings.Muted ? "음소거" : $"{_settings.Volume}%");
         SaveSettings();
+    }
+
+    /// <summary>앱 설정의 볼륨 · 음소거를 libvlc 에 다시 적용한다 (재생이 시작될 때마다 · 되감기 끝날 때).</summary>
+    private void ApplyAudioState()
+    {
+        try
+        {
+            _mp.Volume = _settings.Volume;
+            _mp.Mute = _settings.Muted || _rewindMuting;
+#if DEBUG
+            Trace.WriteLine($"[audio] apply volume={_settings.Volume} mute={_settings.Muted || _rewindMuting}");
+#endif
+        }
+        catch { }
     }
 
     private void UpdateVolumeIcon()

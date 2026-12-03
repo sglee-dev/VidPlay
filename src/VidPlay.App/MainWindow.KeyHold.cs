@@ -17,7 +17,7 @@ public partial class MainWindow
     private DateTime _arrowDownAt;
     private bool _keyHoldActive;         // 2초가 지나 배속/되감기 중
     private DispatcherTimer? _rewindTimer;
-    private bool _mutedBeforeRewind, _wasPlayingBeforeRewind;
+    private bool _rewindMuting, _wasPlayingBeforeRewind;
 
     /// <summary>← → 키가 눌렸다 (자동 반복 포함). true 를 돌려주면 처리한 것.</summary>
     private bool OnArrowDown(Key key, long stepMs)
@@ -58,8 +58,8 @@ public partial class MainWindow
             // (재생하면서 옮기면 앞으로 흐르는 재생과 싸우고 버퍼를 계속 버려 화면이 안 나온다.
             //  유튜브는 중계기가 받은 데이터를 메모리에 두므로 뒤로 옮겨도 다시 받지 않는다.)
             _wasPlayingBeforeRewind = _mp.IsPlaying;
-            _mutedBeforeRewind = _mp.Mute;
-            _mp.Mute = true;
+            _rewindMuting = true;   // 되감는 동안만 소리 끔 (설정의 음소거는 그대로)
+            ApplyAudioState();
             if (_mp.IsPlaying) _mp.SetPause(true);
             HoldText.Text = $"{speed:0.#}배속 되감기";
             HoldIcon.Kind = "rewind-fill";
@@ -86,7 +86,8 @@ public partial class MainWindow
         {
             _rewindTimer.Stop();
             _rewindTimer = null;
-            _mp.Mute = _mutedBeforeRewind;
+            _rewindMuting = false;
+            ApplyAudioState();
             if (_wasPlayingBeforeRewind) _mp.SetPause(false);   // 되감기 전에 재생 중이었으면 그 자리부터 다시 재생
         }
         _mp.SetRate(_rate);

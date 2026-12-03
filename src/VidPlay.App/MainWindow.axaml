@@ -1,0 +1,395 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:VidPlay.App"
+        xmlns:vlc="clr-namespace:LibVLCSharp.Avalonia;assembly=LibVLCSharp.Avalonia"
+        x:Class="VidPlay.App.MainWindow"
+        x:DataType="local:MainWindow"
+        Title="VidPlay"
+        Icon="avares://VidPlay/assets/app.ico"
+        Width="1180" Height="760" MinWidth="720" MinHeight="480"
+        Background="{DynamicResource BgBrush}"
+        FontFamily="Malgun Gothic, Segoe UI"
+        DragDrop.AllowDrop="True">
+
+  <Grid ColumnDefinitions="Auto,*">
+
+    <!-- ===== 사이드바 ===== -->
+    <Border x:Name="Rail" Grid.Column="0" Width="96" Background="{DynamicResource SidebarBrush}"
+            BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="10,16">
+        <StackPanel DockPanel.Dock="Bottom" Spacing="0">
+          <Button x:Name="NavSettings" Classes="nav">
+            <StackPanel Spacing="4">
+              <Border Classes="navicon"><local:PhIcon Classes="ico" Kind="sliders-horizontal"/></Border>
+              <TextBlock Classes="navlabel" Text="설정"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="NavAbout" Classes="nav">
+            <StackPanel Spacing="4">
+              <Border Classes="navicon"><local:PhIcon Classes="ico" Kind="info"/></Border>
+              <TextBlock Classes="navlabel" Text="정보"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <StackPanel Spacing="0">
+          <Button x:Name="NavPlayer" Classes="nav active">
+            <StackPanel Spacing="4">
+              <Border Classes="navicon"><local:PhIcon Classes="ico" Kind="play-circle"/></Border>
+              <TextBlock Classes="navlabel" Text="재생"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- ===== 본문 ===== -->
+    <Grid Grid.Column="1" RowDefinitions="Auto,*">
+
+      <!-- 상단 바 -->
+      <Border x:Name="TopBar" Grid.Row="0" Height="64" Background="{DynamicResource TopBarBrush}"
+              BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="*,Auto" Margin="28,0,16,0">
+          <TextBlock x:Name="PageTitle" Classes="h1" Text="재생" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          <Button Grid.Column="1" x:Name="UpdateBadge" Classes="primary" IsVisible="False" VerticalAlignment="Center"
+                  ToolTip.Tip="설정에서 업데이트"/>
+        </Grid>
+      </Border>
+
+      <Grid Grid.Row="1">
+
+        <!-- ① 재생 -->
+        <Grid x:Name="PagePlayer" ColumnDefinitions="*,Auto">
+
+          <vlc:VideoView x:Name="Video" Grid.Column="0">
+
+            <!-- 영상 위에 얹히는 컨트롤 -->
+            <Grid x:Name="Overlay" Background="Transparent" DragDrop.AllowDrop="True" Focusable="True">
+
+              <!-- 클릭 영역: 한 번=재생/일시정지, 두 번=전체 화면 -->
+              <Border x:Name="ClickLayer" Background="Transparent"/>
+
+              <!-- 외부 자막 (직접 그림: 색·크기·위치를 바로 바꿀 수 있다) -->
+              <local:OutlinedText x:Name="SubText" VerticalAlignment="Bottom" HorizontalAlignment="Stretch"/>
+
+              <!-- 길게 눌러 2배속 -->
+              <Border x:Name="HoldPill" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,22,0,0"
+                      Background="#B3000000" CornerRadius="16" Padding="16,6" IsHitTestVisible="False">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock x:Name="HoldText" Classes="ov" FontWeight="SemiBold" Text="2배속" VerticalAlignment="Center"/>
+                  <local:PhIcon Width="18" Height="18" Foreground="White" Kind="fast-forward-fill"/>
+                </StackPanel>
+              </Border>
+
+              <!-- 시작 화면 -->
+              <Border x:Name="IdlePanel" Background="{DynamicResource BgBrush}">
+                <Grid>
+                  <Rectangle x:Name="IdleRect" Margin="28" Classes="dzr" RadiusX="24" RadiusY="24" StrokeThickness="2"
+                             StrokeDashArray="6,5" IsHitTestVisible="False"/>
+                  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel HorizontalAlignment="Center" Spacing="10" Margin="40" MaxWidth="560">
+                      <Border Width="84" Height="84" CornerRadius="42" Background="{DynamicResource SurfaceBrush}" HorizontalAlignment="Center">
+                        <local:PhIcon Classes="ico" Width="48" Height="48" Kind="play-circle" Foreground="{StaticResource AccentBrush}"/>
+                      </Border>
+                      <TextBlock Classes="h1" Text="동영상을 여기에 끌어다 놓으세요" HorizontalAlignment="Center"/>
+                      <TextBlock Classes="muted" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                 Text="mp4 · mkv · avi · mov · wmv · flv · webm · ts · 음악 파일까지&#10;외부 코덱 설치 없이 대부분의 형식을 바로 재생합니다"/>
+                      <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,8,0,0">
+                        <Button x:Name="OpenFileButton" Classes="primary" Content="파일 열기…"/>
+                        <Button x:Name="OpenFolderButton" Classes="ghost" Content="폴더 열기…"/>
+                      </StackPanel>
+                      <StackPanel x:Name="RecentBox" Spacing="2" Margin="0,18,0,0" IsVisible="False">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Classes="h2" Text="최근 재생"/>
+                          <Button Grid.Column="1" x:Name="ClearRecentButton" Classes="ghost" Padding="10,2" FontSize="12" Content="지우기"/>
+                        </Grid>
+                        <StackPanel x:Name="RecentList" Spacing="2"/>
+                      </StackPanel>
+                    </StackPanel>
+                  </ScrollViewer>
+                </Grid>
+              </Border>
+
+              <!-- 가운데 알림 (볼륨, 건너뛰기 등) -->
+              <Border x:Name="Toast" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      Background="#B3000000" CornerRadius="18" Padding="22,14" IsHitTestVisible="False">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <local:PhIcon x:Name="ToastIcon" Width="30" Height="30" Foreground="White" Kind="play-fill"/>
+                  <TextBlock x:Name="ToastText" Classes="ov" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Border>
+
+              <!-- 버퍼링 -->
+              <Border x:Name="BufferBox" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      Background="#B3000000" CornerRadius="18" Padding="22,12" IsHitTestVisible="False">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <ProgressBar IsIndeterminate="True" Width="80" Height="4"/>
+                  <TextBlock x:Name="BufferText" Classes="ov" Text="버퍼링 중…"/>
+                </StackPanel>
+              </Border>
+
+              <!-- 위쪽: 제목 -->
+              <Border x:Name="TopOverlay" VerticalAlignment="Top" Padding="22,14,22,36" IsVisible="False" IsHitTestVisible="False">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                    <GradientStop Color="#B0000000" Offset="0"/><GradientStop Color="#00000000" Offset="1"/>
+                  </LinearGradientBrush>
+                </Border.Background>
+                <TextBlock x:Name="OverlayTitle" Classes="ov" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+              </Border>
+
+              <!-- 아래쪽: 컨트롤 막대 -->
+              <Border x:Name="BottomBar" VerticalAlignment="Bottom" Padding="14,34,14,8" IsVisible="False">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                    <GradientStop Color="#00000000" Offset="0"/><GradientStop Color="#D0000000" Offset="1"/>
+                  </LinearGradientBrush>
+                </Border.Background>
+                <StackPanel Spacing="0">
+                  <Grid Height="24">
+                    <local:ScrubBar x:Name="Seek" Fill="{StaticResource AccentGradient}" Cursor="Hand"/>
+                    <Canvas Height="0" VerticalAlignment="Top" IsHitTestVisible="False">
+                      <Border x:Name="SeekTip" IsVisible="False" Background="#E6000000" CornerRadius="8" Padding="10,5" Canvas.Top="-34">
+                        <TextBlock x:Name="SeekTipText" Classes="ov" FontSize="13"/>
+                      </Border>
+                    </Canvas>
+                  </Grid>
+
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
+                      <Button x:Name="PrevButton" Classes="pb" ToolTip.Tip="이전 (Shift+P)"><local:PhIcon Kind="skip-back-fill"/></Button>
+                      <Button x:Name="PlayButton" Classes="pb big" ToolTip.Tip="재생 / 일시정지 (K, Space)"><local:PhIcon x:Name="PlayIcon" Kind="play-fill"/></Button>
+                      <Button x:Name="NextButton" Classes="pb" ToolTip.Tip="다음 (Shift+N)"><local:PhIcon Kind="skip-forward-fill"/></Button>
+                      <Button x:Name="MuteButton" Classes="pb" ToolTip.Tip="음소거 (M)"><local:PhIcon x:Name="VolIcon" Kind="speaker-high"/></Button>
+                      <local:ScrubBar x:Name="VolBar" Width="84" Height="24" Value="0.8" Fill="White" Cursor="Hand" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="TimeText" Classes="ov" Margin="12,0,0,0" VerticalAlignment="Center" Text="0:00 / 0:00"/>
+                    </StackPanel>
+
+                    <TextBlock x:Name="ChapterText" Grid.Column="1" Classes="ov" Opacity="0.85" Margin="10,0" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+
+                    <StackPanel Grid.Column="2" x:Name="RightButtons" Orientation="Horizontal" Spacing="0">
+                      <Button x:Name="SubButton" Classes="pb" ToolTip.Tip="자막 켜기/끄기 (C)"><local:PhIcon Kind="closed-captioning"/></Button>
+                      <Button x:Name="SpeedButton" Classes="pb chip" ToolTip.Tip="재생 속도 ( &lt; / &gt; )">
+                        <TextBlock x:Name="SpeedText" Classes="ov" FontWeight="SemiBold" Text="1x"/>
+                      </Button>
+                      <Button x:Name="GearButton" Classes="pb" ToolTip.Tip="설정"><local:PhIcon Kind="gear"/></Button>
+                      <Button x:Name="ShotButton" Classes="pb" ToolTip.Tip="스크린샷 (P)"><local:PhIcon Kind="camera"/></Button>
+                      <Button x:Name="QueueButton" Classes="pb" ToolTip.Tip="대기열 (Q)"><local:PhIcon Kind="list-bullets"/></Button>
+                      <Button x:Name="MiniButton" Classes="pb" ToolTip.Tip="미니 플레이어 (I)"><local:PhIcon x:Name="MiniIcon" Kind="picture-in-picture"/></Button>
+                      <Button x:Name="TheaterButton" Classes="pb" ToolTip.Tip="극장 모드 (T)"><local:PhIcon Kind="monitor"/></Button>
+                      <Button x:Name="FullButton" Classes="pb" ToolTip.Tip="전체 화면 (F)"><local:PhIcon x:Name="FullIcon" Kind="corners-out"/></Button>
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <!-- 설정 패널 (유튜브 톱니바퀴 메뉴) -->
+              <Border x:Name="GearPanel" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                      Margin="0,0,16,92" Width="320" MaxHeight="430" Background="#EC161616" CornerRadius="16" Padding="8">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                  <StackPanel x:Name="GearContent" Spacing="0"/>
+                </ScrollViewer>
+              </Border>
+            </Grid>
+          </vlc:VideoView>
+
+          <!-- 대기열 -->
+          <Border x:Name="QueuePanel" Grid.Column="1" Width="330" Background="{DynamicResource SidebarBrush}"
+                  BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1,0,0,0">
+            <DockPanel Margin="12">
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="4,0,0,10">
+                <TextBlock x:Name="QueueTitle" Classes="h2" Text="대기열" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" x:Name="ShuffleButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="셔플"><local:PhIcon x:Name="ShuffleIcon" Classes="ico" Kind="shuffle"/></Button>
+                <Button Grid.Column="2" x:Name="RepeatButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="반복"><local:PhIcon x:Name="RepeatIcon" Classes="ico" Kind="repeat"/></Button>
+                <Button Grid.Column="3" x:Name="QueueAddButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="파일 추가"><local:PhIcon Classes="ico" Kind="plus"/></Button>
+              </Grid>
+              <Button DockPanel.Dock="Bottom" x:Name="QueueClearButton" Classes="ghost" Content="대기열 비우기" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" Margin="0,10,0,0"/>
+              <Grid>
+                <TextBlock x:Name="QueueEmpty" Classes="muted" Text="대기열이 비어 있습니다." HorizontalAlignment="Center" Margin="0,40"/>
+                <ListBox x:Name="QueueList" Background="Transparent" Padding="0">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="local:PlayItem">
+                      <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent">
+                        <local:PhIcon Classes="ico" Width="22" Height="22" Kind="{Binding NowIcon}" Margin="0,0,10,0"
+                                      Foreground="{StaticResource AccentBrush}"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Title}" FontWeight="{Binding TitleWeight}" TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Classes="muted" FontSize="11" Text="{Binding Dir}" TextTrimming="PathSegmentEllipsis"/>
+                        </StackPanel>
+                        <Button Grid.Column="2" Classes="iconbtn" Width="28" Height="28" Tag="{Binding}"
+                                Click="OnQueueRemoveClick" ToolTip.Tip="대기열에서 제거">
+                          <local:PhIcon Classes="ico" Width="16" Height="16" Kind="x"/>
+                        </Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Grid>
+            </DockPanel>
+          </Border>
+        </Grid>
+
+        <!-- ② 설정 -->
+        <ScrollViewer x:Name="PageSettings" IsVisible="False">
+          <StackPanel Margin="28,24" Spacing="18" MaxWidth="760" HorizontalAlignment="Left">
+
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="화면"/>
+                <Grid ColumnDefinitions="200,220,Auto">
+                  <TextBlock Text="테마" VerticalAlignment="Center"/>
+                  <Button Grid.Column="2" x:Name="ThemeButton" Classes="iconbtn" Margin="8,0,0,0" VerticalAlignment="Center"
+                          ToolTip.Tip="라이트 / 다크 전환">
+                    <local:PhIcon x:Name="ThemeIcon" Classes="ico" Kind="moon"/>
+                  </Button>
+                  <ComboBox Grid.Column="1" x:Name="ThemeCombo" HorizontalAlignment="Stretch" SelectedIndex="0">
+                    <ComboBoxItem Content="시스템 설정 따라가기"/>
+                    <ComboBoxItem Content="라이트"/>
+                    <ComboBoxItem Content="다크"/>
+                  </ComboBox>
+                </Grid>
+                <CheckBox x:Name="ShowQueueCheck" Content="재생 화면 오른쪽에 대기열 보이기"/>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="재생"/>
+                <CheckBox x:Name="ResumeCheck" Content="이전에 보던 위치부터 이어서 재생"/>
+                <CheckBox x:Name="AutoNextCheck" Content="끝나면 다음 영상 자동 재생"/>
+                <CheckBox x:Name="AutoFolderCheck" Content="파일을 열면 같은 폴더의 영상도 대기열에 추가"/>
+                <Grid ColumnDefinitions="200,220">
+                  <TextBlock Text="방향키 이동 간격" VerticalAlignment="Center"/>
+                  <ComboBox Grid.Column="1" x:Name="SeekCombo" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="5초"/><ComboBoxItem Content="10초"/><ComboBoxItem Content="15초"/><ComboBoxItem Content="30초"/>
+                  </ComboBox>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="자막"/>
+                <CheckBox x:Name="AutoSubCheck" Content="영상과 이름이 같은 자막 파일(.srt .smi .vtt .ass) 자동 표시"/>
+                <Grid ColumnDefinitions="200,*">
+                  <TextBlock Text="글자색" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" x:Name="SubColorPanel" Orientation="Horizontal" Spacing="8"/>
+                </Grid>
+                <Grid ColumnDefinitions="200,260,Auto">
+                  <TextBlock Text="글자 크기" VerticalAlignment="Center"/>
+                  <Slider Grid.Column="1" x:Name="SubSizeSlider" Minimum="50" Maximum="250" TickFrequency="5" IsSnapToTickEnabled="True"/>
+                  <TextBlock Grid.Column="2" x:Name="SubSizeText" Classes="muted" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
+                <Grid ColumnDefinitions="200,260,Auto">
+                  <TextBlock Text="화면 아래 간격" VerticalAlignment="Center"/>
+                  <Slider Grid.Column="1" x:Name="SubPosSlider" Minimum="0" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True"/>
+                  <TextBlock Grid.Column="2" x:Name="SubPosText" Classes="muted" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="20">
+                  <CheckBox x:Name="SubOutlineCheck" Content="검은 외곽선"/>
+                  <CheckBox x:Name="SubBoxCheck" Content="반투명 배경 상자"/>
+                </StackPanel>
+                <Border Background="#222" CornerRadius="12" Height="110" ClipToBounds="True">
+                  <Grid>
+                    <Image Source="avares://VidPlay/assets/logo.png" Opacity="0.25" Stretch="UniformToFill"/>
+                    <local:OutlinedText x:Name="SubPreview" VerticalAlignment="Bottom" Margin="0,0,0,10" Text="자막 미리보기 · Subtitle Preview"/>
+                  </Grid>
+                </Border>
+                <Grid ColumnDefinitions="200,260">
+                  <TextBlock Text="자막 기본 인코딩" VerticalAlignment="Center"/>
+                  <ComboBox Grid.Column="1" x:Name="SubEncCombo" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="자동 판별"/>
+                    <ComboBoxItem Content="UTF-8"/>
+                    <ComboBoxItem Content="한국어 (CP949)"/>
+                    <ComboBoxItem Content="일본어 (Shift-JIS)"/>
+                    <ComboBoxItem Content="중국어 간체 (GBK)"/>
+                    <ComboBoxItem Content="중국어 번체 (Big5)"/>
+                  </ComboBox>
+                </Grid>
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                           Text="자막 싱크는 재생 중 [ / ] 키(0.1초) 또는 톱니바퀴 메뉴 › 자막 싱크에서 조절합니다. mkv 안에 든 자막도 같은 메뉴에서 고를 수 있습니다."/>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="영상 엔진"/>
+                <CheckBox x:Name="HwCheck" Content="하드웨어 디코딩 사용 (GPU 가속 · 다음 실행부터 적용)"/>
+                <Grid ColumnDefinitions="200,260">
+                  <TextBlock Text="길게 눌렀을 때 속도" VerticalAlignment="Center"/>
+                  <ComboBox Grid.Column="1" x:Name="HoldSpeedCombo" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="1.5배속"/><ComboBoxItem Content="2배속"/><ComboBoxItem Content="3배속"/>
+                  </ComboBox>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="스크린샷"/>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox x:Name="ShotFolderBox" IsReadOnly="True"/>
+                  <Button x:Name="BrowseShotButton" Grid.Column="1" Classes="ghost" Content="찾아보기…" Margin="8,0,0,0"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="업데이트"/>
+                <Grid ColumnDefinitions="200,*">
+                  <TextBlock Text="현재 버전" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" x:Name="CurrentVersionText" VerticalAlignment="Center"/>
+                </Grid>
+                <CheckBox x:Name="AutoUpdateCheck" Content="시작할 때 새 버전 자동 확인"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button x:Name="CheckUpdateButton" Classes="ghost" Content="업데이트 확인"/>
+                  <Button x:Name="InstallUpdateButton" Classes="primary" IsVisible="False" Content="다운로드 및 설치"/>
+                </StackPanel>
+                <TextBlock x:Name="UpdateStatus" Classes="muted" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- ③ 정보 -->
+        <ScrollViewer x:Name="PageAbout" IsVisible="False">
+          <StackPanel Margin="28,24" Spacing="18" MaxWidth="760" HorizontalAlignment="Left">
+            <Border Classes="card">
+              <StackPanel Spacing="14">
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                  <Image Source="avares://VidPlay/assets/logo.png" Width="64" Height="64"/>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Classes="h1" Text="VidPlay"/>
+                    <TextBlock x:Name="VersionText" Classes="muted" Text="버전"/>
+                  </StackPanel>
+                </StackPanel>
+                <TextBlock TextWrapping="Wrap"
+                           Text="유튜브 플레이어처럼 쓰는 동영상 재생 프로그램입니다. 코덱이 프로그램 안에 들어 있어서, 별도 코덱 팩 없이 mp4·mkv·avi·mov·wmv·flv·webm·ts 등 대부분의 형식과 자막(srt·ass·vtt·smi)을 재생합니다."/>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="단축키"/>
+                <Grid ColumnDefinitions="170,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" x:Name="KeyGrid"/>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="기술 정보"/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="C# · .NET 8 · Avalonia UI · LibVLC(VideoLAN, LGPL) · Phosphor Icons (MIT)"/>
+                <TextBlock x:Name="SettingsPathText" Classes="muted" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

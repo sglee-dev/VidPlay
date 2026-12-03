@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <!-- 버전의 단일 출처. 릴리스 시 이 값만 올린다. -->
+    <Version>0.1.0</Version>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Company>VidPlay</Company>
+    <Product>VidPlay</Product>
+  </PropertyGroup>
+</Project>

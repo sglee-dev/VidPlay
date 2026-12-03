@@ -1,0 +1,33 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="VidPlay.App.UpdateWindow"
+        Title="업데이트" Width="500" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Icon="avares://VidPlay/assets/app.ico"
+        Background="{DynamicResource BgBrush}">
+  <StackPanel Margin="28,24" Spacing="14">
+    <StackPanel Orientation="Horizontal" Spacing="14">
+      <Image Source="avares://VidPlay/assets/logo.png" Width="52" Height="52"/>
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock x:Name="TitleText" Classes="h1" Text="새 버전이 있습니다"/>
+        <TextBlock x:Name="SubText" Classes="muted"/>
+      </StackPanel>
+    </StackPanel>
+
+    <TextBlock Classes="h2" Text="변경 내용"/>
+    <Border Classes="card" MaxHeight="170">
+      <ScrollViewer>
+        <TextBlock x:Name="NotesText" TextWrapping="Wrap"/>
+      </ScrollViewer>
+    </Border>
+
+    <ProgressBar x:Name="Progress" Minimum="0" Maximum="100" Height="6" IsVisible="False"/>
+    <TextBlock x:Name="StatusText" Classes="muted" TextWrapping="Wrap"/>
+
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+      <Button x:Name="SkipButton" Classes="ghost" Content="이 버전 건너뛰기"/>
+      <Button Grid.Column="2" x:Name="LaterButton" Classes="ghost" Content="나중에" Margin="0,0,8,0"/>
+      <Button Grid.Column="3" x:Name="InstallButton" Classes="primary" Content="지금 업데이트"/>
+    </Grid>
+  </StackPanel>
+</Window>

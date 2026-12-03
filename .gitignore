@@ -1,0 +1,11 @@
+bin/
+obj/
+artifacts/
+.vs/
+.idea/
+*.user
+*.log
+*.tmp
+
+# 테스트용 영상·자막 (저작권·용량 때문에 올리지 않는다)
+samples/private/

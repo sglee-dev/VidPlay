@@ -1,0 +1,231 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:VidPlay.App"
+             x:Class="VidPlay.App.App"
+             RequestedThemeVariant="Default">
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <!-- 테마와 무관한 포인트 색 -->
+      <LinearGradientBrush x:Key="AccentGradient" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#B56BFF" Offset="0"/>
+        <GradientStop Color="#5B8DFF" Offset="1"/>
+      </LinearGradientBrush>
+      <SolidColorBrush x:Key="AccentBrush" Color="#7C6BFF"/>
+      <SolidColorBrush x:Key="OkBrush" Color="#22C55E"/>
+      <SolidColorBrush x:Key="ErrBrush" Color="#EF4444"/>
+
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="BgBrush" Color="#F4F6FD"/>
+          <SolidColorBrush x:Key="SidebarBrush" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="TopBarBrush" Color="#E8EEFC"/>
+          <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="SurfaceAltBrush" Color="#F1F3FB"/>
+          <SolidColorBrush x:Key="BorderSoftBrush" Color="#E2E6F4"/>
+          <SolidColorBrush x:Key="TextBrush" Color="#1B1F3B"/>
+          <SolidColorBrush x:Key="MutedBrush" Color="#6B7194"/>
+          <SolidColorBrush x:Key="DropFillBrush" Color="#F7F4FF"/>
+          <SolidColorBrush x:Key="DropHoverBrush" Color="#EAE4FF"/>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="BgBrush" Color="#120E2B"/>
+          <SolidColorBrush x:Key="SidebarBrush" Color="#17123A"/>
+          <SolidColorBrush x:Key="TopBarBrush" Color="#19143F"/>
+          <SolidColorBrush x:Key="SurfaceBrush" Color="#1F1A4F"/>
+          <SolidColorBrush x:Key="SurfaceAltBrush" Color="#2A2468"/>
+          <SolidColorBrush x:Key="BorderSoftBrush" Color="#38327E"/>
+          <SolidColorBrush x:Key="TextBrush" Color="#F1F0FF"/>
+          <SolidColorBrush x:Key="MutedBrush" Color="#A9A5D8"/>
+          <SolidColorBrush x:Key="DropFillBrush" Color="#1B1647"/>
+          <SolidColorBrush x:Key="DropHoverBrush" Color="#2B2470"/>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+
+    <!-- 텍스트 -->
+    <Style Selector="TextBlock"><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Style>
+    <Style Selector="TextBlock.h1"><Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="TextBlock.h2"><Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/></Style>
+
+    <!-- 카드 -->
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderSoftBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="16"/>
+      <Setter Property="Padding" Value="20"/>
+    </Style>
+
+    <!-- 입력 -->
+    <Style Selector="TextBox">
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderSoftBrush}"/>
+      <Setter Property="MinHeight" Value="38"/>
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="MinHeight" Value="38"/>
+    </Style>
+    <Style Selector="CheckBox, RadioButton"><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Style>
+
+    <!-- 버튼 공통 -->
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{StaticResource AccentGradient}"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="22,10"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentGradient}"/>
+      <Setter Property="Opacity" Value="0.9"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentGradient}"/>
+      <Setter Property="Opacity" Value="0.8"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+
+    <Style Selector="Button.ghost">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderSoftBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="16,8"/>
+    </Style>
+    <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderSoftBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+    </Style>
+
+    <!-- 아이콘 -->
+    <Style Selector="local|PhIcon.ico">
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+      <Setter Property="Width" Value="24"/>
+      <Setter Property="Height" Value="24"/>
+    </Style>
+
+    <!-- 사이드바 네비게이션 -->
+    <Style Selector="Button.nav">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0,6"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.nav:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.nav:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.nav Border.navicon">
+      <Setter Property="Width" Value="48"/><Setter Property="Height" Value="48"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.nav:pointerover Border.navicon">
+      <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+    </Style>
+    <Style Selector="Button.nav.active Border.navicon">
+      <Setter Property="Background" Value="{StaticResource AccentGradient}"/>
+    </Style>
+    <Style Selector="Button.nav.active local|PhIcon.ico"><Setter Property="Foreground" Value="White"/></Style>
+    <Style Selector="Button.nav TextBlock.navlabel">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+    </Style>
+    <Style Selector="Button.nav.active TextBlock.navlabel">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <!-- 상단 둥근 아이콘 버튼 -->
+    <Style Selector="Button.iconbtn">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Width" Value="40"/><Setter Property="Height" Value="40"/>
+      <Setter Property="CornerRadius" Value="20"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.iconbtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+    </Style>
+    <Style Selector="Button.iconbtn local|PhIcon.ico"><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Style>
+
+    <!-- 드롭존 -->
+    <Style Selector="Border.dz"><Setter Property="Background" Value="{DynamicResource DropFillBrush}"/><Setter Property="CornerRadius" Value="20"/></Style>
+    <Style Selector="Border.dz.over"><Setter Property="Background" Value="{DynamicResource DropHoverBrush}"/></Style>
+    <Style Selector="Rectangle.dzr"><Setter Property="Stroke" Value="{DynamicResource BorderSoftBrush}"/></Style>
+    <Style Selector="Border.dz.over Rectangle.dzr"><Setter Property="Stroke" Value="{StaticResource AccentBrush}"/></Style>
+    <Style Selector="Border.dz.over local|PhIcon.ico"><Setter Property="Foreground" Value="{StaticResource AccentBrush}"/></Style>
+
+    <!-- ===== 플레이어 컨트롤 (영상 위에 얹히므로 테마와 무관하게 흰색) ===== -->
+    <Style Selector="Button.pb">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Width" Value="42"/><Setter Property="Height" Value="42"/>
+      <Setter Property="CornerRadius" Value="21"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.pb:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#33FFFFFF"/>
+    </Style>
+    <Style Selector="Button.pb:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#55FFFFFF"/>
+    </Style>
+    <Style Selector="Button.pb.on local|PhIcon"><Setter Property="Foreground" Value="#B56BFF"/></Style>
+    <Style Selector="Button.pb local|PhIcon"><Setter Property="Foreground" Value="White"/><Setter Property="Width" Value="24"/><Setter Property="Height" Value="24"/></Style>
+    <Style Selector="Button.pb.big"><Setter Property="Width" Value="48"/><Setter Property="Height" Value="48"/><Setter Property="CornerRadius" Value="24"/></Style>
+    <Style Selector="Button.pb.big local|PhIcon"><Setter Property="Width" Value="30"/><Setter Property="Height" Value="30"/></Style>
+    <Style Selector="Button.pb.chip">
+      <Setter Property="Width" Value="NaN"/><Setter Property="Padding" Value="12,0"/>
+    </Style>
+    <Style Selector="TextBlock.ov"><Setter Property="Foreground" Value="White"/></Style>
+    <Style Selector="Button.gearitem">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="14,10"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.gearitem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#33FFFFFF"/><Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.gearitem TextBlock"><Setter Property="Foreground" Value="White"/></Style>
+    <Style Selector="Button.gearitem local|PhIcon"><Setter Property="Foreground" Value="White"/></Style>
+
+    <!-- 대기열 항목 -->
+    <Style Selector="ListBox#QueueList ListBoxItem">
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Margin" Value="0,1"/>
+    </Style>
+    <Style Selector="ListBox#QueueList ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+    </Style>
+    <Style Selector="ListBox#QueueList ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource DropHoverBrush}"/>
+    </Style>
+    <Style Selector="ListBox#QueueList ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource DropHoverBrush}"/>
+    </Style>
+  </Application.Styles>
+</Application>

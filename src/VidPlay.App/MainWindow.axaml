@@ -443,7 +443,7 @@
                   </StackPanel>
                 </StackPanel>
                 <TextBlock TextWrapping="Wrap"
-                           Text="유튜브 플레이어처럼 쓰는 동영상 재생 프로그램입니다. 코덱이 프로그램 안에 들어 있어서, 별도 코덱 팩 없이 mp4·mkv·avi·mov·wmv·flv·webm·ts 등 대부분의 형식과 자막(srt·ass·vtt·smi)을 재생합니다."/>
+                           Text="윈도우용 동영상 재생 프로그램입니다. 코덱이 프로그램 안에 들어 있어서, 별도 코덱 팩 없이 mp4·mkv·avi·mov·wmv·flv·webm·ts 등 대부분의 형식과 자막(srt·ass·vtt·smi)을 재생합니다."/>
               </StackPanel>
             </Border>
 

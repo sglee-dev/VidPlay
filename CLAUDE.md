@@ -1,6 +1,6 @@
 # VidPlay — 작업 안내 (Claude Code / 개발자용)
 
-유튜브 플레이어처럼 동작하는 윈도우 전용 동영상 플레이어. C# · .NET 8 · Avalonia 11 · LibVLC 3.
+윈도우 전용 동영상 플레이어. C# · .NET 8 · Avalonia 11 · LibVLC 3.
 UI 구조(사이드바, 카드형 설정, 테마, 업데이트 창)는 같은 저자의 BOM2Excel 앱에서 가져왔다.
 
 ## 명령
@@ -26,6 +26,8 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
   - `ScrubBar`, `OutlinedText`(외곽선 자막), `PhIcon`/`PhosphorData`(아이콘, 생성 파일), `UpdateWindow`
   - `AppSettings.cs` → `%APPDATA%\VidPlay\settings.json`
 - 자세한 설명: `docs/ARCHITECTURE.md`, `docs/SUBTITLES.md`, `docs/RELEASING.md`
+- 사용설명서: `docs/manual/manual.html`(그림은 `docs/manual/images/`, 영상 · 제목 · 채널 정보는 블러) → Edge 로 PDF 출력 → `docs/VidPlay-사용설명서.pdf`. 내용을 바꾸면 PDF 를 다시 만들고 Release 에도 다시 올린다:
+  `msedge --headless=new --disable-gpu --no-pdf-header-footer --print-to-pdf="docs\VidPlay-사용설명서.pdf" file:///D:/dev/VidPlay/docs/manual/manual.html`
 
 ## 꼭 알아야 할 함정
 
@@ -58,7 +60,7 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 - 두 번째 PC(DESKTOP-7RGI27M)에서 `setup-dev.ps1` 끝까지 성공: 테스트 32개 통과, 빌드, 설치 파일 생성.
 - 64비트 libvlc 만 넣도록 바꿈(`VlcWindowsX86Enabled=false`) → 설치 파일 약 55MB. 게시본을 실행해 libvlc 로드까지 확인함. 실제 재생은 아직(이 PC 에 테스트 영상 없음).
 - **유튜브 재생 · 화면 개선**: 브랜치 `youtube-playback` 에서 만들어 2026-12-04 main 에 합침. 다른 PC 에서 이어 하려면 `git pull` (main):
-  `git fetch` → `git switch youtube-playback` → `.\scripts\setup-dev.ps1 -SkipInstaller`
+  `git switch main` → `git pull` → `.\scripts\setup-dev.ps1 -SkipInstaller`
   - 자동 시험으로 확인함 (세로 · 가로 · 4:3 영상 여러 개 — 목록은 대외비): 전체 화면 · Esc · 최대화(세로는 세로 최대화) · 대기열 · 설정 화면 넓힘 · 미니(I) · 극장(T) · ← → 이동 · 캡처 버튼에서 검은 여백 0, 화면 바뀔 때 영상 · 소리 계속 재생, 앱 오류 0.
   - 원본 영상에 구워진 검은 띠는 **그대로 보여 준다** (사용자 결정 — 자동 제거 기능은 만들었다가 뺐다).
   - '자동' 화질 = 최고(4K 포함). 8초 동안 재생이 안 흐르면 한 단계 낮춤(`WatchStart`).

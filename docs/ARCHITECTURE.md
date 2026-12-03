@@ -45,7 +45,7 @@ flowchart LR
 | `MainWindow.axaml` | 사이드바(재생/설정/정보), 재생 화면, 설정 카드, 정보 화면 |
 | `MainWindow.axaml.cs` | 페이지 전환, 테마 전환, 설정 읽기/저장, 단축키 표, 업데이트 확인 |
 | `MainWindow.Player.cs` | LibVLC 준비, 대기열, 재생·탐색·볼륨·속도, 길게 눌러 배속, 자막, 스크린샷, 화면 모드, 키 처리 |
-| `MainWindow.Gear.cs` | 유튜브식 톱니바퀴 메뉴(여러 쪽으로 된 팝업) |
+| `MainWindow.Gear.cs` | 톱니바퀴 메뉴(여러 쪽으로 된 팝업) |
 | `AppSettings.cs` | 설정 모델과 저장 (`%APPDATA%\VidPlay\settings.json`) |
 | `ScrubBar.cs` | 탐색 막대: 재생/버퍼 구간, 마우스 위치 시간·챕터 표시, 끌기 |
 | `OutlinedText.cs` | 외곽선이 있는 글자 (자막). `FormattedText.BuildGeometry` 로 테두리를 그림 |

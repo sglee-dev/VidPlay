@@ -22,6 +22,12 @@
     <AvaloniaResource Include="assets\logo.png" />
   </ItemGroup>
   <ItemGroup>
+    <!-- 라이선스 고지를 게시 폴더(= 설치 폴더)에 함께 넣는다 -->
+    <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\licenses\LGPL-2.1.txt" Link="licenses\LGPL-2.1.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\VidPlay.Core\VidPlay.Core.csproj" />
   </ItemGroup>
 </Project>

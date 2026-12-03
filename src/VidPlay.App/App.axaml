@@ -189,8 +189,9 @@
     <Style Selector="Button.pb:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#55FFFFFF"/>
     </Style>
-    <Style Selector="Button.pb.on local|PhIcon"><Setter Property="Foreground" Value="#B56BFF"/></Style>
     <Style Selector="Button.pb local|PhIcon"><Setter Property="Foreground" Value="White"/><Setter Property="Width" Value="24"/><Setter Property="Height" Value="24"/></Style>
+    <!-- 켜진 상태(자막·대기열·극장 등): 흰색 규칙보다 뒤에 있어야 이긴다 -->
+    <Style Selector="Button.pb.on local|PhIcon"><Setter Property="Foreground" Value="#C9A2FF"/></Style>
     <Style Selector="Button.pb.big"><Setter Property="Width" Value="48"/><Setter Property="Height" Value="48"/><Setter Property="CornerRadius" Value="24"/></Style>
     <Style Selector="Button.pb.big local|PhIcon"><Setter Property="Width" Value="30"/><Setter Property="Height" Value="30"/></Style>
     <Style Selector="Button.pb.chip">

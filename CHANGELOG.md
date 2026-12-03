@@ -3,6 +3,13 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 를 따르고, 버전은 [SemVer](https://semver.org/lang/ko/) 를 사용합니다.
 
 ## [Unreleased]
+### 추가
+- README, 기술 문서(구조·자막·릴리스·새 PC 개발 환경), 기여 안내, 제3자 라이선스 고지
+- `scripts/setup-dev.ps1`: 새 PC 에서 개발 도구 설치부터 빌드까지 한 번에
+- 설치 폴더에 LICENSE, THIRD_PARTY_NOTICES, LGPL 전문 포함
+
+### 수정
+- 자막 버튼(CC)이 켜져 있을 때 강조 색이 보이지 않던 문제
 
 ## [0.1.0] - 2026-12-03
 ### 추가

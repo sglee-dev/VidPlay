@@ -1,6 +1,7 @@
 # 빌드 · 릴리스
 
 ## 준비
+새 PC 라면 [DEV-SETUP.md](DEV-SETUP.md) 의 `scripts\setup-dev.ps1` 한 번으로 아래 도구가 모두 설치됩니다.
 - .NET 8 SDK
 - Inno Setup 6 (설치 파일을 만들 때만): `winget install JRSoftware.InnoSetup`
 
@@ -29,6 +30,8 @@ libvlc 플러그인이 수백 개 파일이라 **단일 exe 가 아니라 폴더
 ```
 
 ## 릴리스 (자동 업데이트)
+자세한 내용은 [RELEASING.md](RELEASING.md).
+
 1. `Directory.Build.props` 의 `<Version>` 을 올리고 `CHANGELOG.md` 에 항목을 적는다.
 2. GitHub 저장소 `sglee-dev/VidPlay` 에 push 한 뒤 `v<버전>` 태그를 push 한다.
 3. GitHub Actions 가 설치 파일을 만들어 Release 에 올린다.

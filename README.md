@@ -1,40 +1,198 @@
+<div align="center">
+
+<img src="src/VidPlay.App/assets/logo.png" width="112" alt="VidPlay 로고">
+
 # VidPlay
 
-유튜브 플레이어처럼 쓰는 **윈도우 전용 동영상 플레이어**입니다.
-코덱이 프로그램 안에 들어 있어서 코덱 팩을 따로 설치하지 않아도 mp4 · mkv · avi · mov · wmv · flv · webm · ts · rmvb 등 대부분의 영상과 mp3 · flac 같은 음악 파일을 재생합니다.
+**유튜브 플레이어처럼 쓰는 윈도우 전용 동영상 플레이어**
 
-![아이콘 후보](docs/icon-candidates.png)
+코덱 팩 없이 거의 모든 영상을 재생하고, 같은 이름의 자막을 자동으로 띄워 줍니다.
+영상을 **꾹 누르고 있으면 2배속**, 손을 떼면 원래 속도로 돌아옵니다.
+
+[![Release](https://img.shields.io/github/v/release/sglee-dev/VidPlay?label=%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C)](https://github.com/sglee-dev/VidPlay/releases/latest)
+[![Build](https://github.com/sglee-dev/VidPlay/actions/workflows/release.yml/badge.svg)](https://github.com/sglee-dev/VidPlay/actions/workflows/release.yml)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-0078D4)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+</div>
+
+<p align="center">
+  <img src="docs/images/02-player-light.png" width="49%" alt="재생 화면 (라이트)">
+  <img src="docs/images/03-gear-dark.png" width="49%" alt="톱니바퀴 메뉴 (다크)">
+</p>
+
+---
+
+## 목차
+
+- [주요 기능](#주요-기능)
+- [설치](#설치)
+- [사용법](#사용법)
+- [단축키](#단축키)
+- [자막](#자막)
+- [업데이트](#업데이트)
+- [지원 형식](#지원-형식)
+- [소스에서 빌드](#소스에서-빌드)
+- [문서](#문서)
+- [라이선스](#라이선스)
 
 ## 주요 기능
 
 | 구분 | 기능 |
 |---|---|
-| 재생 | 재생/일시정지, 앞뒤 건너뛰기, 탐색 막대(마우스 올리면 시간·챕터 표시, 챕터 구분선), 볼륨·음소거, 0.25~4배속 |
-| 유튜브식 조작 | **영상을 길게 누르면 2배속**(손을 떼면 원래 속도), 한 번 클릭 재생/정지, 더블클릭 전체 화면, 휠로 볼륨, 컨트롤 자동 숨김 |
-| 화면 모드 | 전체 화면, 극장 모드, 미니 플레이어(항상 위, 오른쪽 아래) |
-| 대기열 | 파일·폴더 끌어놓기, 같은 폴더 영상 자동 추가(이름의 숫자 순서), 셔플, 전체/한 영상 반복, 다음 영상 자동 재생 |
-| 자막 | **영상과 이름이 같은 자막 자동 표시**(srt · smi · vtt · ass, `movie.ko.srt` 같은 언어 표시 파일도), 한국어 자막 우선, **글자색 · 크기 · 위치 · 외곽선 · 배경 상자** 즉시 변경, **자막 싱크 조절**(`[` `]` 키 0.1초), mkv 내장 자막 선택, CP949/UTF-8 자동 판별 |
-| 톱니바퀴 메뉴 | 재생 속도, 자막, 자막 싱크, 오디오 트랙, 화면 비율, 영상 보정(밝기·대비·채도·감마·색조), 미디어 정보 |
-| 편의 | 보던 위치 이어보기, 최근 재생 목록, 스크린샷(P), 한 프레임 이동 |
-| 앱 | 라이트/다크/시스템 테마(설정 화면의 해·달 아이콘으로 바로 전환), 시작 시 새 버전 확인·자동 설치(GitHub Releases), 설치 시 '연결 프로그램' 등록 |
+| **재생** | 재생/일시정지, 5·10초 건너뛰기, 탐색 막대(마우스를 올리면 시간·챕터 표시), 볼륨·음소거, 0.25 ~ 4배속 |
+| **유튜브식 조작** | **영상을 길게 누르면 2배속**(1.5 / 2 / 3배속 선택 가능), 클릭으로 재생/정지, 더블클릭 전체 화면, 휠로 볼륨, 컨트롤 자동 숨김 |
+| **화면 모드** | 전체 화면, 극장 모드, 미니 플레이어(항상 위) |
+| **대기열** | 파일·폴더 끌어놓기, 같은 폴더 영상 자동 추가(이름 속 숫자 순서), 셔플, 반복, 다음 영상 자동 재생 |
+| **자막** | 영상과 **이름이 같은 자막 자동 표시**(srt · smi · vtt · ass), **글자색 · 크기 · 위치 · 외곽선 · 배경** 즉시 변경, **싱크 조절**(`[` `]` 0.1초 단위), mkv 내장 자막 선택, 한글 인코딩(CP949/UTF-8) 자동 판별 |
+| **톱니바퀴 메뉴** | 재생 속도, 자막, 자막 싱크, 오디오 트랙, 화면 비율, 영상 보정(밝기·대비·채도·감마·색조), 미디어 정보 |
+| **편의** | 보던 위치 이어보기, 최근 재생 목록, 스크린샷, 한 프레임씩 이동 |
+| **앱** | 라이트 / 다크 / 시스템 테마, 새 버전 자동 확인·설치, 설치 시 '연결 프로그램' 등록 |
 
-단축키 전체 목록은 앱의 **정보** 화면에 있습니다. (Space/K, J/L, ←/→, ↑/↓, M, F, T, I, C, 0~9, `,` `.`, Shift+`<` `>`, Shift+N/P, `[` `]`, Ctrl+O)
+<p align="center">
+  <img src="docs/images/04-hold-2x-dark.png" width="70%" alt="길게 눌러 2배속 재생 중">
+  <br><sub>영상을 누르고 있는 동안 위쪽에 <b>2배속 ▶▶</b> 표시가 나타납니다.</sub>
+</p>
 
-## 기술 구성
+## 설치
 
-- **C# · .NET 8 · Avalonia UI 11** — BOM2Excel 과 같은 UI 구조(사이드바, 카드형 설정, 테마, 업데이트 창)를 그대로 이어받음
-- **LibVLC 3 (LibVLCSharp)** — VLC 의 재생 엔진. 코덱을 앱 폴더(`libvlc\win-x64`)에 함께 넣어 외부 코덱 불필요
-- 외부 자막은 앱이 직접 읽어 그리기 때문에 색·크기를 재시작 없이 바꿀 수 있음 (`VidPlay.Core/Subtitles`)
-- Phosphor Icons (Duotone/Fill)
+1. [Releases](https://github.com/sglee-dev/VidPlay/releases/latest) 에서 `VidPlay-Setup-<버전>.exe` 를 받습니다.
+2. 실행해서 설치합니다. 관리자 권한은 필요 없습니다. (사용자 폴더에 설치)
+3. 설치 중 **"Add VidPlay to 'Open with'"** 를 체크하면 탐색기의 **연결 프로그램** 목록에 VidPlay 가 추가됩니다.
+   기본 프로그램을 강제로 바꾸지는 않습니다.
 
-## 폴더
+> [!NOTE]
+> 설치 파일에 코드 서명이 없어서 처음 실행할 때 **"Windows의 PC 보호"** 창이 뜰 수 있습니다.
+> **추가 정보 → 실행** 을 누르면 됩니다. PowerShell 로 미리 차단을 풀 수도 있습니다.
+>
+> ```powershell
+> Unblock-File .\VidPlay-Setup-0.1.0.exe
+> ```
+
+**요구 사항:** Windows 10 / 11 (64비트). .NET 이나 코덱을 따로 설치할 필요가 없습니다.
+처음 실행할 때는 코덱 플러그인 목록을 만드느라 창이 뜨기까지 몇 초 더 걸립니다.
+
+## 사용법
+
+<p align="center"><img src="docs/images/01-home-light.png" width="70%" alt="시작 화면"></p>
+
+- **열기** — 영상 파일이나 폴더를 창에 끌어다 놓거나, `Ctrl+O`, 또는 탐색기에서 *연결 프로그램 → VidPlay*.
+- **2배속** — 재생 중인 영상 위에서 왼쪽 마우스 버튼을 **누르고 있으면** 빨라지고, 떼면 원래 속도로 돌아옵니다.
+- **대기열** — 파일을 하나 열면 같은 폴더의 다른 영상이 이름 순서대로 대기열에 들어갑니다. (설정에서 끌 수 있음)
+- **설정** — 왼쪽 사이드바의 *설정* 에서 테마, 자막 모양, 건너뛰기 간격, 길게 누르기 속도, 하드웨어 디코딩, 스크린샷 폴더, 업데이트 확인을 바꿀 수 있습니다.
+
+## 단축키
+
+유튜브와 같은 키를 씁니다. 앱의 **정보** 화면에서도 볼 수 있습니다.
+
+| 키 | 동작 | 키 | 동작 |
+|---|---|---|---|
+| `Space` / `K` | 재생 / 일시정지 | `F` | 전체 화면 |
+| `J` / `L` | 10초 뒤로 / 앞으로 | `T` | 극장 모드 |
+| `←` / `→` | 5초 뒤로 / 앞으로 | `I` | 미니 플레이어 |
+| `↑` / `↓` | 볼륨 크게 / 작게 | `M` | 음소거 |
+| `0` ~ `9` | 영상의 0% ~ 90% 위치로 | `C` | 자막 켜기 / 끄기 |
+| `,` / `.` | 일시정지 후 한 프레임 뒤 / 앞 | `[` / `]` | 자막 0.1초 빠르게 / 느리게 |
+| `Shift` + `<` / `>` | 재생 속도 내리기 / 올리기 | `\` | 자막 싱크 초기화 |
+| `Shift` + `P` / `N` | 이전 / 다음 영상 | `Ctrl` + `O` | 파일 열기 |
+| `P` | 스크린샷 | `Q` | 대기열 열기 / 닫기 |
+| `Home` / `End` | 처음 / 끝으로 | `Esc` | 전체 화면 · 미니 플레이어 나가기 |
+
+**마우스:** 클릭 = 재생/정지, 더블클릭 = 전체 화면, **누르고 있기 = 2배속**, 휠 = 볼륨
+
+## 자막
+
+영상과 **이름이 같은 자막 파일**을 자동으로 찾아 표시합니다.
 
 ```
-src/VidPlay.Core    재생과 무관한 로직 (자막 파서, 파일 형식, 업데이트 확인) — 단위 테스트 대상
-src/VidPlay.App     Avalonia 앱 (MainWindow: 껍데기 / .Player: 재생 / .Gear: 톱니바퀴 메뉴)
-tests/VidPlay.Tests xUnit 테스트
-scripts/            build.ps1 · make-installer.ps1 · make-icon.ps1
-installer/          Inno Setup 스크립트
+영화.mkv
+영화.srt          ← 자동 표시
+영화.ko.smi       ← 언어 표시가 붙은 파일도 찾음 (한국어 우선)
+영화.en.vtt
 ```
 
-빌드와 릴리스 방법은 [docs/BUILD.md](docs/BUILD.md) 를 보세요.
+- 지원 형식: **SRT, SMI(SAMI), WebVTT, ASS/SSA** — 그리고 mkv · mp4 에 들어 있는 내장 자막
+- 인코딩: BOM → UTF-8 → CP949(EUC-KR) 순서로 자동 판별. 설정에서 직접 고를 수도 있습니다.
+- 모양: 글자색, 크기, 화면 아래쪽 위치, 외곽선, 반투명 배경 상자를 **설정 → 자막** 에서 미리 보며 바로 바꿀 수 있습니다.
+- 싱크: `[` `]` 키나 톱니바퀴 메뉴의 *자막 싱크* 에서 0.1초 단위로 맞춥니다.
+
+자세한 동작은 [docs/SUBTITLES.md](docs/SUBTITLES.md) 를 보세요.
+
+## 업데이트
+
+앱이 시작할 때(설정에서 끌 수 있음) 이 저장소의 **최신 Release** 를 확인합니다.
+새 버전이 있으면 변경 내용과 함께 업데이트 창이 뜨고, 설치를 누르면
+
+1. 설치 파일을 내려받고 (이 저장소의 `releases/download/` 주소만 허용)
+2. 크기와 **SHA-256** 을 확인한 뒤
+3. 앱을 닫고 조용히 설치하고, 다시 실행합니다.
+
+*이 버전 건너뛰기* 를 누르면 그 버전은 다시 묻지 않습니다. **설정 → 업데이트** 에서 직접 확인할 수도 있습니다.
+동작 방식과 릴리스 절차는 [docs/RELEASING.md](docs/RELEASING.md) 에 있습니다.
+
+## 지원 형식
+
+재생 엔진으로 [LibVLC](https://www.videolan.org/vlc/libvlc.html)(VLC 의 엔진)를 쓰고, 코덱이 앱 안에 함께 들어 있습니다.
+
+| 종류 | 확장자 |
+|---|---|
+| 영상 | mp4, mkv, avi, mov, wmv, flv, webm, m4v, ts, m2ts, mts, mpg, mpeg, 3gp, asf, rm, rmvb, vob, ogv, divx, f4v 등 |
+| 음악 | mp3, flac, m4a, aac, wav, ogg, opus, wma 등 |
+| 코덱 | H.264, H.265/HEVC, VP8/VP9, AV1, MPEG-1/2/4, DivX/Xvid, WMV, AAC, AC-3, DTS, FLAC, Opus, Vorbis 등 |
+
+하드웨어 디코딩(DXVA2 / D3D11)을 기본으로 쓰며, 화면이 깨지면 **설정 → 영상 엔진** 에서 끌 수 있습니다.
+
+## 소스에서 빌드
+
+```powershell
+git clone https://github.com/sglee-dev/VidPlay.git
+cd VidPlay
+dotnet run --project src\VidPlay.App
+```
+
+필요한 것: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0). 설치 파일까지 만들려면 [Inno Setup 6](https://jrsoftware.org/isinfo.php) 도 필요합니다.
+테스트, 게시, 설치 파일 만들기는 [docs/BUILD.md](docs/BUILD.md) 를 보세요.
+
+### 기술 구성
+
+| 영역 | 사용 기술 |
+|---|---|
+| 언어 / 런타임 | C# 12, .NET 8 (self-contained 게시) |
+| UI | [Avalonia UI](https://avaloniaui.net) 11.3 (Fluent 테마, 라이트/다크) |
+| 재생 엔진 | [LibVLC](https://www.videolan.org/vlc/libvlc.html) 3.0.21 + [LibVLCSharp](https://code.videolan.org/videolan/LibVLCSharp) 3.9 |
+| 자막 | 자체 파서·렌더러 (`VidPlay.Core/Subtitles`) |
+| 아이콘 | [Phosphor Icons](https://phosphoricons.com) (Duotone / Fill) |
+| 설치 / 배포 | Inno Setup 6, GitHub Actions, GitHub Releases |
+
+```
+src/VidPlay.Core     재생과 무관한 로직 (자막 파서, 파일 형식, 업데이트 확인) — 단위 테스트 대상
+src/VidPlay.App      Avalonia 앱 (MainWindow: 화면 틀 / .Player: 재생 / .Gear: 톱니바퀴 메뉴)
+tests/VidPlay.Tests  xUnit 테스트
+scripts/             build.ps1 · make-installer.ps1 · make-icon.ps1
+installer/           Inno Setup 스크립트
+docs/                기술 문서, 스크린샷
+```
+
+## 문서
+
+| 문서 | 내용 |
+|---|---|
+| [docs/DEV-SETUP.md](docs/DEV-SETUP.md) | **새 PC 에서 개발 환경 한 번에 만들기** |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 프로그램 구조, 재생 흐름, 화면 겹침(airspace) 처리 |
+| [docs/SUBTITLES.md](docs/SUBTITLES.md) | 자막 파일 찾기, 형식별 해석, 인코딩, 싱크 |
+| [docs/BUILD.md](docs/BUILD.md) | 개발 환경, 빌드, 테스트, 설치 파일 |
+| [docs/RELEASING.md](docs/RELEASING.md) | 버전 올리기, 릴리스, 자동 업데이트 동작 |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 버그 신고, 기여 방법, 코드 규칙 |
+| [CHANGELOG.md](CHANGELOG.md) | 변경 이력 |
+
+## 라이선스
+
+VidPlay 의 소스 코드는 [MIT License](LICENSE) 로 배포됩니다.
+
+함께 배포되는 재생 엔진 **LibVLC** 와 **LibVLCSharp** 는 [LGPL-2.1-or-later](licenses/LGPL-2.1.txt) 입니다.
+LibVLC 는 앱 폴더의 `libvlc\` 아래에 별도 DLL 로 들어 있어 사용자가 교체할 수 있습니다.
+사용한 모든 외부 구성 요소와 라이선스는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 에 정리되어 있습니다.
+
+스크린샷의 영상은 [Big Buck Bunny](https://peach.blender.org/) — © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 입니다.
+
+VLC 와 VideoLAN 은 VideoLAN 의 상표이며, VidPlay 는 VideoLAN 이나 YouTube 와 관계가 없는 독립 프로젝트입니다.

@@ -14,7 +14,7 @@ using SubtitleTrack = VidPlay.Core.Subtitles.SubtitleTrack;
 namespace VidPlay.App;
 
 /// <summary>
-/// 유튜브 링크 재생. yt-dlp 로 영상·소리 스트림 주소를 얻어 libvlc 로 바로 재생한다(광고 없음).
+/// 유튜브 링크 재생. yt-dlp 로 영상·소리 스트림 주소를 얻어 libvlc 로 바로 재생한다.
 /// 화질 · 오디오 트랙(원음/더빙) · 자막(자동 번역 포함)을 톱니바퀴 메뉴에서 고른다.
 /// </summary>
 public partial class MainWindow

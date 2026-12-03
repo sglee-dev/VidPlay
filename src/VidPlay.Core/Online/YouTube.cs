@@ -134,7 +134,11 @@ public sealed record YtQuality(int Height, double Fps, YtFormat Format)
 
 public sealed record YtVideo(
     string Id, string Title, double DurationSec, bool IsLive, string? Language, string? Uploader,
-    string? UserAgent, IReadOnlyList<YtFormat> Formats, IReadOnlyList<YtCaption> Captions);
+    string? UserAgent, IReadOnlyList<YtFormat> Formats, IReadOnlyList<YtCaption> Captions)
+{
+    /// <summary>유튜브 HLS 목록 주소(영상 · 소리를 한 묶음으로, 짧은 조각으로 보냄). 있으면 이걸로 재생한다.</summary>
+    public string? HlsManifest { get; init; }
+}
 
 /// <summary>실제로 재생할 영상 + (따로 오는) 소리.</summary>
 public sealed record YtChoice(YtFormat Video, YtFormat? Audio);
@@ -148,7 +152,7 @@ public static class YtParser
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object) return null;
 
-        string? ua = null;
+        string? ua = null, hls = null;
         var formats = new List<YtFormat>();
         if (root.TryGetProperty("formats", out var fs) && fs.ValueKind == JsonValueKind.Array)
         {
@@ -157,6 +161,7 @@ public static class YtParser
                 var url = Str(f, "url");
                 var proto = Str(f, "protocol") ?? "https";
                 if (url == null || proto is "mhtml") continue;   // 미리보기 그림(storyboard) 등은 뺀다
+                if (hls == null && proto.StartsWith("m3u8", StringComparison.Ordinal) && Str(f, "manifest_url") is { } mu) hls = mu;
                 formats.Add(new YtFormat(
                     Str(f, "format_id") ?? "", url, proto, Str(f, "vcodec"), Str(f, "acodec"),
                     Int(f, "width"), Int(f, "height"), Num(f, "fps"), Num(f, "tbr"), Num(f, "abr"),
@@ -178,7 +183,7 @@ public static class YtParser
         return new YtVideo(
             Str(root, "id") ?? "", Str(root, "title") ?? "YouTube", Num(root, "duration"),
             root.TryGetProperty("is_live", out var l) && l.ValueKind == JsonValueKind.True,
-            Str(root, "language"), Str(root, "uploader") ?? Str(root, "channel"), ua, formats, captions);
+            Str(root, "language"), Str(root, "uploader") ?? Str(root, "channel"), ua, formats, captions) { HlsManifest = hls };
     }
 
     private static void ReadCaptions(JsonElement root, string prop, bool auto, List<YtCaption> list)

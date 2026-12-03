@@ -271,17 +271,49 @@ public partial class MainWindow
         WhenVideoReady(() =>
         {
             if (CurrentItem != item || _ytChoice != c) return;
-            // 영상 · 소리가 따로 오는 두 스트림을 맞추려면 넉넉한 버퍼가 필요하다.
-            // 1.5초면 libvlc 가 소리 시계를 계속 다시 맞추며(무음 삽입 · 버림) 소리가 끊기고, 배속 재생 때 더 심해진다.
             var opts = new List<string> { ":network-caching=3000", ":http-reconnect" };
-            // 유튜브는 한 번에 받는 요청을 느리게 보낸다 → 이 PC 안의 중계기가 4MB 구간으로 나눠 빠르게 받아 넘긴다.
-            string Via(YtFormat f) => f.IsHls ? f.Url : Relay.Register(f.Url, v.UserAgent);
-            if (c.Audio != null) opts.Add(":input-slave=" + Via(c.Audio));
-            using (var media = new Media(_libVLC, new Uri(Via(c.Video)), opts.ToArray()))
+            Uri src;
+            if (UseHls(v))
+            {
+                // HLS: 영상 · 소리가 한 묶음(짧은 조각)으로 온다 → libvlc 가 영상 · 소리를 스스로 맞추고 속도 제한도 없다.
+                // 화질은 '가장 높은 것'을 고르게 하고, 사용자가 화질을 정했으면 그 높이까지만.
+                src = new Uri(v.HlsManifest!);
+                opts.Add(":adaptive-logic=highest");
+                int maxH = _ytMaxHeight > 0 ? HlsHeightLimit(v, _ytMaxHeight) : 0;
+                if (maxH > 0) opts.Add(":adaptive-maxheight=" + maxH);
+            }
+            else
+            {
+                // HLS 가 없으면: 영상 · 소리를 따로 받아(input-slave) 맞춘다. 유튜브는 한 번에 받는 요청을 느리게 보내므로
+                // 이 PC 안의 중계기가 2MB 구간으로 나눠 미리 받아 넘긴다.
+                string Via(YtFormat f) => f.IsHls ? f.Url : Relay.Register(f.Url, v.UserAgent);
+                if (c.Audio != null) opts.Add(":input-slave=" + Via(c.Audio));
+                src = new Uri(Via(c.Video));
+            }
+            using (var media = new Media(_libVLC, src, opts.ToArray()))
                 _mp.Play(media);
             if (Math.Abs(_rate - 1f) > 0.001f) _mp.SetRate(_rate);
         });
     }
+
+    /// <summary>
+    /// HLS 로 재생할지. HLS 목록이 있고, 사용자가 HLS 에 없는 화질(예: 4K)을 고르지 않았으면.
+    /// 더빙 음성을 고른 경우는 따로 받는 방식이 필요하다(HLS 는 기본 음성).
+    /// </summary>
+    private bool UseHls(YtVideo v)
+    {
+        if (string.IsNullOrEmpty(v.HlsManifest)) return false;
+        if (!string.IsNullOrEmpty(_ytAudioLang)) return false;
+        if (_ytMaxHeight > 0 && !v.Formats.Any(f => f.IsHls && f.HasVideo && f.QualityHeight == _ytMaxHeight))
+            return false;
+        return true;
+    }
+
+    /// <summary>
+    /// 화질 이름(짧은 변, 예: 1080p)을 HLS '최대 높이' 값으로 바꾼다. 세로 영상은 높이가 긴 변(1920)이다.
+    /// </summary>
+    private static int HlsHeightLimit(YtVideo v, int qualityHeight) =>
+        v.Formats.Where(f => f.IsHls && f.HasVideo && f.QualityHeight == qualityHeight).Select(f => f.Height).DefaultIfEmpty(qualityHeight).Max();
 
     /// <summary>화질이나 오디오 트랙을 바꾼다. 보던 위치에서 이어서 재생한다.</summary>
     private void SwitchYtStream(YtChoice c)

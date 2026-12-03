@@ -156,7 +156,7 @@ public partial class MainWindow
     /// <summary>세로 ↔ 가로 영상이 바뀌면 전체 화면 · 최대화 방식도 바꾼다.</summary>
     private void ReapplyFullscreenForShape()
     {
-        if (_fullscreen && _portraitFull != UsePortraitLayout)
+        if (_fullscreen && _portraitFull)   // (예전 방식) 세로 전체 화면 창이 남아 있으면 진짜 전체 화면으로 바꾼다
         {
             // 세로 전체 화면(테두리 없는 창) ↔ 가로 전체 화면(윈도우 전체 화면) 바꾸기.
             // 같은 순간에 '나가기'와 '들어가기'를 하면 창 테두리 · 상태 변경이 겹쳐 윈도우가 전체 화면 요청을 무시한다

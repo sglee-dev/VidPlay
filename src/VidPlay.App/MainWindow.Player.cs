@@ -1129,10 +1129,9 @@ public partial class MainWindow
             if (_mini) SetMini(false);
             _stateBeforeFull = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState;
             _fullscreen = true;
-            // 세로 영상: 검은 여백 없이 화면 높이를 꽉 채우는 세로 전체 화면 (양옆은 바탕화면)
+            // 전체 화면은 세로 · 가로 영상 모두 모니터 전체를 덮는다 (뒤 바탕화면 · 다른 창이 보이지 않게). 세로 영상은 양옆이 검게 된다.
             StopWindowAnimation();   // 움직이던 창 크기 조절이 전체 화면 창을 건드리지 않게
-            if (UsePortraitLayout) EnterPortraitFullscreen();
-            else WindowState = WindowState.FullScreen;
+            WindowState = WindowState.FullScreen;
         }
         else
         {

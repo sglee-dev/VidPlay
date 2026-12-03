@@ -29,6 +29,10 @@ public partial class MainWindow
             case "aspect": BuildAspectPage(); break;
             case "adjust": BuildAdjustPage(); break;
             case "info": BuildInfoPage(); break;
+            case "quality": BuildYtQualityPage(); break;
+            case "ytaudio": BuildYtAudioPage(); break;
+            case "ytsub": BuildYtSubPage(); break;
+            case "yttr": BuildYtTranslatePage(); break;
             default: BuildMainPage(); break;
         }
         GearPanel.IsVisible = true;
@@ -72,11 +76,24 @@ public partial class MainWindow
     // ---------- 페이지 ----------
     private void BuildMainPage()
     {
+        if (CurrentYt != null)
+        {
+            // 유튜브: 유튜브 플레이어와 같은 순서 (화질 · 자막 · 속도 · 오디오)
+            GearContent.Children.Add(Row("sliders-horizontal", "화질", YtQualityLabel(), () => OpenGear("quality")));
+            GearContent.Children.Add(Row("closed-captioning", "자막", YtSubLabel(), () => OpenGear("ytsub")));
+            GearContent.Children.Add(Row("fast-forward", "재생 속도", MediaFormats.FormatSpeed(_rate), () => OpenGear("speed")));
+            GearContent.Children.Add(Row("music-notes", "오디오 트랙", YtAudioLabel(), () => OpenGear("ytaudio")));
+            GearContent.Children.Add(Row("subtitles", "자막 싱크", FormatDelay(_subDelayMs).Split(' ')[0], () => OpenGear("sync")));
+            GearContent.Children.Add(Row("rectangle", "화면 비율", AspectLabel(), () => OpenGear("aspect")));
+            GearContent.Children.Add(Row("sliders-horizontal", "영상 보정", _adjust.Count == 0 ? "기본" : "조정됨", () => OpenGear("adjust")));
+            GearContent.Children.Add(Row("info", "영상 정보", null, () => OpenGear("info")));
+            return;
+        }
         GearContent.Children.Add(Row("fast-forward", "재생 속도", MediaFormats.FormatSpeed(_rate), () => OpenGear("speed")));
         GearContent.Children.Add(Row("closed-captioning", "자막", CurrentSubName(), () => OpenGear("sub")));
         GearContent.Children.Add(Row("subtitles", "자막 싱크", FormatDelay(_subDelayMs).Split(' ')[0], () => OpenGear("sync")));
         GearContent.Children.Add(Row("music-notes", "오디오 트랙", CurrentAudioName(), () => OpenGear("audio")));
-        GearContent.Children.Add(Row("rectangle", "화면 비율", _aspect.Length == 0 ? "기본" : _aspect, () => OpenGear("aspect")));
+        GearContent.Children.Add(Row("rectangle", "화면 비율", AspectLabel(), () => OpenGear("aspect")));
         GearContent.Children.Add(Row("sliders-horizontal", "영상 보정", _adjust.Count == 0 ? "기본" : "조정됨", () => OpenGear("adjust")));
         GearContent.Children.Add(Row("info", "미디어 정보", null, () => OpenGear("info")));
     }
@@ -170,13 +187,16 @@ public partial class MainWindow
     private void BuildAspectPage()
     {
         Header("화면 비율");
-        foreach (var (label, value) in new[] { ("기본 (원본)", ""), ("16:9", "16:9"), ("4:3", "4:3"), ("21:9", "21:9"), ("16:10", "16:10"), ("1:1", "1:1"), ("2.35:1", "2.35:1") })
+        // 자동: 검은 여백이 조금이면 살짝 확대해 꽉 채운다 / 원본: 여백이 있어도 그림을 자르지 않는다
+        foreach (var (label, value) in new[] { ("자동 (검은 여백 없이)", ""), ("원본 비율 (여백 그대로)", "keep"), ("16:9", "16:9"), ("4:3", "4:3"), ("21:9", "21:9"), ("16:10", "16:10"), ("1:1", "1:1"), ("2.35:1", "2.35:1") })
         {
             var v = value;
             GearContent.Children.Add(Row("", label, null, () =>
             {
                 _aspect = v;
-                _mp.AspectRatio = v.Length == 0 ? null : v;
+                _mp.AspectRatio = v is "" or "keep" ? null : v;
+                UpdateFill();
+                ApplySubtitleStyle();
                 OpenGear("main");
             }, false, _aspect == v));
         }
@@ -222,7 +242,8 @@ public partial class MainWindow
     {
         Header("미디어 정보");
         var lines = new List<string>();
-        if (_index >= 0 && _index < _queue.Count)
+        if (CurrentYt != null) AddYtInfoLines(lines);
+        else if (_index >= 0 && _index < _queue.Count)
         {
             var p = _queue[_index].Path;
             lines.Add(Path.GetFileName(p));

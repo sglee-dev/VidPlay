@@ -15,11 +15,14 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 
 ## 구조
 
-- `src/VidPlay.Core` — UI·libvlc 와 무관한 로직: `MediaFormats`, `Subtitles/Subtitle.cs`(srt·smi·vtt·ass 파서, 인코딩 판별, 같은 이름 자막 찾기), `Update/UpdateChecker.cs`. 여기 코드는 반드시 테스트를 붙인다.
+- `src/VidPlay.Core` — UI·libvlc 와 무관한 로직: `MediaFormats`, `Online/YouTube.cs`(링크 인식, yt-dlp JSON 해석, 화질·원음·자막 고르기, yt-dlp 실행·내려받기), `Online/ChunkedRelay.cs`(유튜브 스트림 2MB 구간 중계 · 미리 받기 · 메모리 캐시), `Online/SponsorBlock.cs`(영상 속 광고 구간), `Subtitles/Subtitle.cs`(srt·smi·vtt·ass 파서, 인코딩 판별, 같은 이름 자막 찾기), `Update/UpdateChecker.cs`. 여기 코드는 반드시 테스트를 붙인다.
 - `src/VidPlay.App` — Avalonia 앱
   - `MainWindow.axaml(.cs)` 화면 틀: 사이드바, 페이지 전환, 테마, 설정 화면, 업데이트 확인
   - `MainWindow.Player.cs` 재생: 대기열, 탐색, 볼륨·속도, **길게 눌러 2배속**, 자막 표시, 전체 화면/극장/미니, 단축키(`OnKey`)
   - `MainWindow.Gear.cs` 톱니바퀴 메뉴
+  - `MainWindow.YouTube.cs` 유튜브 링크 재생(끌어놓기 · Ctrl+V), yt-dlp 준비, 화질 · 오디오 · 자막/자동 번역 메뉴
+  - `MainWindow.Layout.cs` 세로/가로 영상에 맞춘 창 배치, 좁은 화면 버튼 숨김, 제목 글자 크기 맞춤
+  - `MainWindow.KeyHold.cs` 키보드 ← → 길게 누르기(배속 · 되감기)
   - `ScrubBar`, `OutlinedText`(외곽선 자막), `PhIcon`/`PhosphorData`(아이콘, 생성 파일), `UpdateWindow`
   - `AppSettings.cs` → `%APPDATA%\VidPlay\settings.json`
 - 자세한 설명: `docs/ARCHITECTURE.md`, `docs/SUBTITLES.md`, `docs/RELEASING.md`
@@ -36,6 +39,9 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 - libvlc 플러그인이 수백 개라 단일 exe 불가 → 폴더 게시 + Inno Setup. 설치 시 `{app}\libvlc` 를 지우고 새로 깐다(플러그인 캐시 갱신).
 - 처음 실행은 플러그인 캐시를 만드느라 몇 초 느리다 (정상).
 - Inno Setup `AppId` 는 절대 바꾸지 않는다.
+- 유튜브: yt-dlp 는 설치 파일에 넣지 않는다. 처음 쓸 때 묻고 `%LOCALAPPDATA%\VidPlay\tools\yt-dlp.exe` 로 받으며 하루 한 번 `-U`. 영상·소리는 따로 받아 `:input-slave=` 로 합친다. 스트림 주소는 몇 시간 뒤 만료 → 4시간 지나면 다시 받고, 재생 오류 시 한 번 자동 재시도.
+- 유튜브 자동 번역 자막은 유튜브가 429 로 막는 일이 잦다. 우회하지 말고 안내 문구만 보인다.
+- 테스트 중 찍은 화면을 문서에 넣을 때는 영상 화면과 영상 제목을 모자이크한 사본만 넣는다. 원본은 `samples/private/screenshots/`(git 무시).
 
 ## 규칙
 
@@ -49,19 +55,22 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 - **v0.1.0 릴리스 공개됨**: `VidPlay-Setup-0.1.0.exe` (74,860,979 바이트, sha256 `fd6c4df3…9e1f`). GitHub Actions 빌드 성공(main, 태그 둘 다).
   앱이 보는 `releases/latest` API 에서 로그인 없이 읽히는 것까지 확인함.
 - 문서 완료: README(스크린샷 `docs/images/`), docs/DEV-SETUP·ARCHITECTURE·SUBTITLES·RELEASING·BUILD, CONTRIBUTING, THIRD_PARTY_NOTICES, licenses/LGPL-2.1.txt.
+- 두 번째 PC(DESKTOP-7RGI27M)에서 `setup-dev.ps1` 끝까지 성공: 테스트 32개 통과, 빌드, 설치 파일 생성.
+- 64비트 libvlc 만 넣도록 바꿈(`VlcWindowsX86Enabled=false`) → 설치 파일 약 55MB. 게시본을 실행해 libvlc 로드까지 확인함. 실제 재생은 아직(이 PC 에 테스트 영상 없음).
+- 유튜브 재생 추가(브랜치 youtube-playback, 2026-12-03 커밋): 자동 시험(세로 2 · 가로 1 영상, 전체 화면 · 최대화 · 대기열 · 설정 · 이동)으로 검은 여백 0, 재생 끊김 없음, 오류 0 확인. 처음 확인 — yt-dlp 첫 내려받기 창, 세로 드라마 1080p 재생, 세로 창 맞춤, 제목 전체 표시, 새 컨트롤 막대, 오른쪽 위 전체 화면 버튼 → Esc 로 복귀, 화면 가운데 시작, 3초 뒤 영상만 보이기 → 마우스로 다시 보이기.
+  아직 확인 못 함: 실제 마우스 · 키보드로 길게 눌러 배속 · 되감기, 더빙 음성 바꾸기, 자막 · 자동 번역, 브라우저에서 끌어놓기, Ctrl+V. 4K 60fps 는 이 PC 에서 검은 화면 → 자동은 1440p 까지 + 8초 감시로 낮춤.
 - 실제 실행으로 확인함: 앱 안 재생, 같은 이름 자막 자동 표시, 길게 눌러 2배속, 톱니바퀴 메뉴, 단축키, 다크 모드, 설정 화면, 전체 화면, 미니 플레이어, Release 게시 빌드.
 - 아직 확인 못 함:
   - 설치 파일로 실제 설치 / 제거, '연결 프로그램' 등록
   - 자동 업데이트 끝까지 (0.1.0 설치 → 0.1.1 릴리스 → 업데이트 창 → 설치 → 재시작)
   - H.264 mp4 외 형식(mkv/HEVC/AV1/avi 등), 오디오 트랙 전환(테스트 영상에 오디오 없음)
-  - `scripts/setup-dev.ps1` 을 깨끗한 새 PC 에서 실행 (구문 검사만 함)
+  - `scripts/setup-dev.ps1` 의 winget 설치 단계 (두 번째 PC 에서는 도구가 이미 다 있어서 건너뜀)
 
 ## 다음에 할 일 (추천 순서)
 
-1. 새 PC 에서 `scripts/setup-dev.ps1` 실행해 보고 막히는 곳 고치기
-2. 설치 파일로 설치 → 여러 형식 영상(mkv, HEVC, 오디오 여러 개, 내장 자막) 재생 점검
-3. 버전 0.1.1 로 올려 자동 업데이트 전체 흐름 확인 (`docs/RELEASING.md`)
-4. 이후 후보: 코드 서명, 영어 UI, 재생 목록 저장, 자막 검색
+1. 설치 파일로 설치 → 여러 형식 영상(mkv, HEVC, 오디오 여러 개, 내장 자막) 재생 점검
+2. 버전 0.1.1 로 올려 자동 업데이트 전체 흐름 확인 (`docs/RELEASING.md`) — 32비트 libvlc 제거도 여기 함께 실림
+3. 이후 후보: 코드 서명, 영어 UI, 재생 목록 저장, 자막 검색
 
 ## 테스트용 영상
 

@@ -1,0 +1,514 @@
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using LibVLCSharp.Shared;
+using VidPlay.Core;
+using VidPlay.Core.Online;
+using VidPlay.Core.Subtitles;
+using SubtitleTrack = VidPlay.Core.Subtitles.SubtitleTrack;
+
+namespace VidPlay.App;
+
+/// <summary>
+/// 유튜브 링크 재생. yt-dlp 로 영상·소리 스트림 주소를 얻어 libvlc 로 바로 재생한다(광고 없음).
+/// 화질 · 오디오 트랙(원음/더빙) · 자막(자동 번역 포함)을 톱니바퀴 메뉴에서 고른다.
+/// </summary>
+public partial class MainWindow
+{
+    private YtChoice? _ytChoice;
+    private YtCaption? _ytCaption;
+    private CancellationTokenSource? _ytCts;
+    private bool _ytRetried;
+    private Task<bool>? _ytDlpReady;
+
+    // 이번 실행 동안 사용자가 고른 값 (처음엔 설정의 기본값)
+    private int _ytMaxHeight = -1;
+    private string? _ytAudioLang;
+
+    // 유튜브 스트림 중계기 (앱이 켜져 있는 동안 하나)
+    private ChunkedRelay? _relay;
+    private ChunkedRelay Relay => _relay ??= new ChunkedRelay();
+
+    private PlayItem? CurrentItem => _index >= 0 && _index < _queue.Count ? _queue[_index] : null;
+    private YtVideo? CurrentYt => CurrentItem is { IsYouTube: true } it ? it.Yt : null;
+
+    // ======================================================================
+    // 링크 열기 (끌어놓기 · 붙여넣기)
+    // ======================================================================
+
+    /// <summary>글 안의 유튜브 링크를 모두 대기열에 넣고 재생한다. 링크가 없으면 false.</summary>
+    private bool OpenLinks(string? text, bool append)
+    {
+        var urls = YouTubeLink.FindAll(text);
+        if (urls.Count == 0) return false;
+        OpenPaths(urls, append, explicitFiles: true);
+        return true;
+    }
+
+    // 클립보드 · 끌어놓기의 옛 API 경고 (Avalonia 11.x 에서는 그대로 동작)
+#pragma warning disable CS0618
+    /// <summary>Ctrl+V: 클립보드의 유튜브 링크 재생. Ctrl+Shift+V: 대기열 뒤에 추가.</summary>
+    private async Task PasteLinksAsync(bool append)
+    {
+        var cb = Clipboard;
+        if (cb == null) return;
+        string? text = null;
+        try { text = await cb.GetTextAsync(); } catch { }
+        if (!OpenLinks(text, append && _queue.Count > 0)) ShowToast("x", "클립보드에 유튜브 링크가 없습니다");
+    }
+
+    /// <summary>끌어놓은 데이터에서 글(링크)을 꺼낸다. 브라우저마다 담는 형식이 달라 여러 개를 본다.</summary>
+    private static string? DroppedText(IDataObject data)
+    {
+        var parts = new List<string>();
+        try { if (data.GetText() is { Length: > 0 } t) parts.Add(t); } catch { }
+        try
+        {
+            foreach (var f in data.GetDataFormats())
+            {
+                if (f == DataFormats.Files || f == DataFormats.Text) continue;
+                var v = data.Get(f);
+                if (v is string s) parts.Add(s);
+                else if (v is byte[] b && b.Length < 64 * 1024)
+                    parts.Add(f.EndsWith("W", StringComparison.Ordinal) || f.Contains("moz", StringComparison.OrdinalIgnoreCase)
+                        ? System.Text.Encoding.Unicode.GetString(b) : System.Text.Encoding.UTF8.GetString(b));
+            }
+        }
+        catch { }
+        return parts.Count == 0 ? null : string.Join("\n", parts);
+    }
+#pragma warning restore CS0618
+
+    // ======================================================================
+    // yt-dlp 준비
+    // ======================================================================
+
+    /// <summary>yt-dlp 가 없으면 사용자에게 물어보고 내려받는다. 있으면 하루 한 번 몰래 최신판으로 바꾼다.</summary>
+    private Task<bool> EnsureYtDlpAsync()
+    {
+        if (YtDlp.IsInstalled)
+        {
+            _ = Task.Run(() => YtDlp.UpdateAsync(force: false));
+            return Task.FromResult(true);
+        }
+        // 여러 링크를 한꺼번에 넣어도 한 번만 묻는다.
+        return _ytDlpReady ??= DownloadYtDlpAsync();
+    }
+
+    private async Task<bool> DownloadYtDlpAsync()
+    {
+        try
+        {
+            var ok = await ConfirmAsync("유튜브 재생 준비",
+                "유튜브 영상을 재생하려면 yt-dlp(무료 공개 프로그램, 약 20MB)가 필요합니다.\n" +
+                "공식 배포처(github.com/yt-dlp)에서 한 번만 받아 두고, 이후에는 자동으로 최신판을 유지합니다.\n\n지금 받을까요?",
+                "받기");
+            if (!ok) return false;
+
+            BufferBox.IsVisible = true;
+            BufferText.Text = "yt-dlp 받는 중…";
+            var progress = new Progress<double>(p => BufferText.Text = $"yt-dlp 받는 중… {p * 100:0}%");
+            await YtDlp.DownloadAsync(progress);
+            ShowToast("download-simple", "yt-dlp 준비 완료");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ShowToast("x", "yt-dlp 를 받지 못했습니다: " + ex.Message);
+            return false;
+        }
+        finally
+        {
+            BufferBox.IsVisible = false;
+            if (!YtDlp.IsInstalled) _ytDlpReady = null;   // 다음에 다시 물어본다
+        }
+    }
+
+    private async Task<bool> ConfirmAsync(string title, string message, string okText)
+    {
+        var dlg = new Window
+        {
+            Title = title, Width = 460, SizeToContent = SizeToContent.Height, CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
+            FontFamily = FontFamily, Icon = Icon,
+        };
+        dlg.Bind(BackgroundProperty, dlg.GetResourceObservable("BgBrush"));
+        bool result = false;
+        var ok = new Button { Content = okText, MinWidth = 90 };
+        ok.Classes.Add("primary");
+        var cancel = new Button { Content = "취소", MinWidth = 90 };
+        cancel.Classes.Add("ghost");
+        ok.Click += (_, _) => { result = true; dlg.Close(); };
+        cancel.Click += (_, _) => dlg.Close();
+        var text = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, LineHeight = 22 };
+        text.Bind(TextBlock.ForegroundProperty, dlg.GetResourceObservable("TextBrush"));
+        dlg.Content = new StackPanel
+        {
+            Margin = new Thickness(24), Spacing = 20,
+            Children =
+            {
+                text,
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, ok } },
+            },
+        };
+        dlg.KeyDown += (_, e) => { if (e.Key == Key.Escape) dlg.Close(); else if (e.Key == Key.Enter) { result = true; dlg.Close(); } };
+        await dlg.ShowDialog(this);
+        return result;
+    }
+
+    // ======================================================================
+    // 재생
+    // ======================================================================
+
+    /// <summary>대기열의 유튜브 항목을 재생한다. 정보가 없거나 오래됐으면 yt-dlp 로 새로 얻는다.</summary>
+    private async void PlayYouTube(PlayItem item, long seekMs)
+    {
+        _ytCts?.Cancel();
+        var cts = _ytCts = new CancellationTokenSource();
+        _ytChoice = null;
+        _ytCaption = null;
+        _mp.Stop();
+        _relay?.Clear();   // 이전 영상의 중계 주소는 지운다
+
+        if (_ytMaxHeight < 0) { _ytMaxHeight = _settings.YouTubeMaxHeight; _ytAudioLang = _settings.YouTubeAudioLang; }
+
+        bool Stale() => cts.IsCancellationRequested || CurrentItem != item;
+
+        if (!await EnsureYtDlpAsync()) { if (!Stale()) ShowToast("x", "yt-dlp 가 없어 유튜브를 재생할 수 없습니다"); return; }
+        if (Stale()) return;
+
+        if (!item.YtFresh)
+        {
+            BufferBox.IsVisible = true;
+            BufferText.Text = "유튜브 영상 정보를 가져오는 중…";
+            try
+            {
+                var yt = await Task.Run(() => YtDlp.ResolveAsync(item.Path, cts.Token));
+                item.Yt = yt;
+                item.ResolvedAt = DateTime.UtcNow;
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex)
+            {
+                if (Stale()) return;
+                BufferBox.IsVisible = false;
+                ShowToast("x", ex.Message);
+                return;
+            }
+            if (Stale()) return;
+        }
+
+        var v = item.Yt!;
+        item.Title = v.Title;
+        item.NotifyInfoChanged();
+        if (_settings.SaveRecent) _settings.OnlineTitles[item.Path] = v.Title;
+        SaveSettings();
+        OverlayTitle.Text = v.Title;
+        Title = v.Title + " - VidPlay";
+        if (PagePlayer.IsVisible) PageTitle.Text = v.Title;
+        RefreshRecent();
+
+        var choice = YtPick.Choose(v, AutoHeight(_ytMaxHeight), _settings.YouTubePreferH264, _ytAudioLang);
+        if (choice == null) { BufferBox.IsVisible = false; ShowToast("x", "재생할 수 있는 형식이 없습니다"); return; }
+
+        // 영상 크기를 미리 알고 있으니 창 모양을 먼저 맞춘다.
+        if (choice.Video.Width > 0 && choice.Video.Height > 0) ApplyVideoShape(choice.Video.Width, choice.Video.Height);
+
+        StartStream(v, choice, seekMs, quietSeek: false);
+
+        if (_settings.SkipSponsors) _ = LoadSkipSegmentsAsync(item, v.Id);
+
+        var cap = YtPick.PickCaption(v, _settings.YouTubeSubMode, "ko");
+        if (cap != null) await LoadYtCaptionAsync(cap, quiet: true);
+    }
+
+    /// <summary>
+    /// '자동(최고 화질)'은 1440p 까지. 4K 60fps 는 PC 에 따라 디코딩이 못 따라가 검은 화면이 되므로
+    /// 화질 메뉴에서 직접 골랐을 때만 쓴다.
+    /// </summary>
+    private const int AutoMaxHeight = 1440;
+    private static int AutoHeight(int chosen) => chosen <= 0 ? AutoMaxHeight : chosen;
+
+    private DispatcherTimer? _ytWatch;
+
+    /// <summary>
+    /// 재생을 시작했는데 8초 동안 시간이 한 번도 안 흐르면(검은 화면) 한 단계 낮은 화질로 바꿔 이어서 재생한다.
+    /// </summary>
+    private void WatchStart(YtVideo v, YtChoice c, long seekMs)
+    {
+        _ytWatch?.Stop();
+        var item = CurrentItem;
+        long startAt = Math.Max(0, seekMs);
+        _ytWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        _ytWatch.Tick += (_, _) =>
+        {
+            _ytWatch?.Stop();
+            if (CurrentItem != item || _ytChoice != c || _ended) return;
+            if (_mp.State == VLCState.Paused) return;   // 사용자가 멈춘 것
+            if (_mp.Time > startAt + 300) return;        // 잘 흐르고 있음
+            var lower = YtPick.Qualities(v).FirstOrDefault(q => q.Height < c.Video.QualityHeight);
+            if (lower == null) return;
+            ShowToast("gear", $"재생이 원활하지 않아 {lower.Label} 로 낮춥니다");
+            _ytMaxHeight = lower.Height;
+            SwitchYtStream(new YtChoice(lower.Format, c.Audio));
+        };
+        _ytWatch.Start();
+    }
+
+    private void StartStream(YtVideo v, YtChoice c, long seekMs, bool quietSeek)
+    {
+        _ytChoice = c;
+        WatchStart(v, c, seekMs);
+        _pendingSeekMs = seekMs;
+        _pendingSeekQuiet = quietSeek;
+        BufferBox.IsVisible = true;
+        BufferText.Text = "버퍼링 중…";
+        var item = CurrentItem;
+        WhenVideoReady(() =>
+        {
+            if (CurrentItem != item || _ytChoice != c) return;
+            // 영상 · 소리가 따로 오는 두 스트림을 맞추려면 넉넉한 버퍼가 필요하다.
+            // 1.5초면 libvlc 가 소리 시계를 계속 다시 맞추며(무음 삽입 · 버림) 소리가 끊기고, 배속 재생 때 더 심해진다.
+            var opts = new List<string> { ":network-caching=1500", ":http-reconnect" };
+            // 유튜브는 한 번에 받는 요청을 느리게 보낸다 → 이 PC 안의 중계기가 4MB 구간으로 나눠 빠르게 받아 넘긴다.
+            string Via(YtFormat f) => f.IsHls ? f.Url : Relay.Register(f.Url, v.UserAgent);
+            if (c.Audio != null) opts.Add(":input-slave=" + Via(c.Audio));
+            using (var media = new Media(_libVLC, new Uri(Via(c.Video)), opts.ToArray()))
+                _mp.Play(media);
+            if (Math.Abs(_rate - 1f) > 0.001f) _mp.SetRate(_rate);
+        });
+    }
+
+    /// <summary>화질이나 오디오 트랙을 바꾼다. 보던 위치에서 이어서 재생한다.</summary>
+    private void SwitchYtStream(YtChoice c)
+    {
+        var v = CurrentYt;
+        if (v == null) return;
+        long t = CurrentTime();
+        if (!CurrentItem!.YtFresh)
+        {
+            // 주소가 만료됐을 수 있으니 정보를 새로 받는다.
+            CurrentItem.Yt = null;
+            PlayYouTube(CurrentItem, t);
+            return;
+        }
+        var cap = _ytCaption;
+        StartStream(v, c, t, quietSeek: true);
+        _ytCaption = cap;   // 자막은 그대로
+    }
+
+    /// <summary>재생 중 오류가 나면(대개 스트림 주소 만료) 정보를 새로 받아 한 번 더 시도한다.</summary>
+    private bool RetryYouTubeAfterError()
+    {
+        var item = CurrentItem;
+        if (item is not { IsYouTube: true } || _ytRetried) return false;
+        Trace.WriteLine($"[yt] 재생 오류 → 정보를 다시 받아 재시도 (t={CurrentTime()})");
+        _ytRetried = true;
+        item.Yt = null;
+        PlayYouTube(item, Math.Max(0, CurrentTime()));
+        return true;
+    }
+
+    // ---------- 영상 속 광고 · 홍보 구간 건너뛰기 (SponsorBlock) ----------
+    private IReadOnlyList<SkipSegment> _skipSegs = Array.Empty<SkipSegment>();
+    private DateTime _lastSkipAt;
+
+    private async Task LoadSkipSegmentsAsync(PlayItem item, string videoId)
+    {
+        if (string.IsNullOrEmpty(videoId) && !YouTubeLink.TryGetVideoId(item.Path, out videoId)) return;
+        var segs = await Task.Run(() => SponsorBlock.FetchAsync(videoId));
+        if (CurrentItem != item) return;
+        _skipSegs = segs;
+        if (segs.Count > 0) ShowToast("skip-forward-fill", $"광고 · 홍보 구간 {segs.Count}곳은 자동으로 건너뜁니다");
+    }
+
+    /// <summary>재생 위치가 광고 · 홍보 구간에 들어오면 구간 끝으로 넘긴다 (OnTick 에서 부른다).</summary>
+    private void SkipSponsorIfNeeded(long nowMs)
+    {
+        if (_skipSegs.Count == 0 || !_settings.SkipSponsors || !_mp.IsPlaying) return;
+        if ((DateTime.UtcNow - _lastSkipAt).TotalSeconds < 1) return;   // 방금 넘겼으면 잠시 기다림
+        var seg = SponsorBlock.At(_skipSegs, nowMs / 1000.0);
+        if (seg == null) return;
+        _lastSkipAt = DateTime.UtcNow;
+        SeekTo((long)(seg.End * 1000));
+        ShowToast("skip-forward-fill", $"{seg.Label} 구간 건너뜀");
+    }
+
+    private async Task LoadYtCaptionAsync(YtCaption c, bool quiet)
+    {
+        var item = CurrentItem;
+        var v = CurrentYt;
+        if (item == null || v == null) return;
+        if (!quiet) ShowToast("closed-captioning", "자막 불러오는 중…");
+        try
+        {
+            var cues = await Task.Run(() => YtDlp.FetchCaptionAsync(c, v.UserAgent));
+            if (CurrentItem != item) return;
+            if (cues.Count == 0) { if (!quiet) ShowToast("closed-captioning", "자막 내용이 없습니다"); return; }
+            var track = new SubtitleTrack(c.Label, cues);
+            _extSubs.RemoveAll(t => t.Name == track.Name);
+            _extSubs.Add(track);
+            _extSub = track;
+            _ytCaption = c;
+            _mp.SetSpu(-1);
+            UpdateSubButton();
+            if (!quiet) ShowToast("closed-captioning", "자막: " + c.Label);
+        }
+        catch (Exception ex)
+        {
+            if (CurrentItem == item) ShowToast("closed-captioning", ex is InvalidOperationException ? ex.Message : "자막을 불러오지 못했습니다");
+        }
+    }
+
+    // ======================================================================
+    // 톱니바퀴 메뉴 (유튜브)
+    // ======================================================================
+
+    private string YtQualityLabel()
+    {
+        if (_ytChoice == null) return "";
+        var q = new YtQuality(_ytChoice.Video.QualityHeight, Math.Round(_ytChoice.Video.Fps), _ytChoice.Video).Label;
+        return _ytMaxHeight <= 0 ? $"자동 ({q})" : q;
+    }
+
+    private string YtAudioLabel()
+    {
+        var v = CurrentYt;
+        if (v == null || _ytChoice?.Audio == null) return "기본";
+        return YtPick.AudioTracks(v).FirstOrDefault(t => t.Format.Id == _ytChoice.Audio.Id)?.Label
+            ?? YtPick.AudioTracks(v).FirstOrDefault(t => Languages.Same(t.Format.Language, _ytChoice.Audio.Language) && t.IsOriginal == _ytChoice.Audio.IsOriginal)?.Label
+            ?? "기본";
+    }
+
+    private string YtSubLabel() => _extSub == null ? "사용 안함" : _extSub.Name;
+
+    private void BuildYtQualityPage()
+    {
+        Header("화질");
+        var v = CurrentYt;
+        if (v == null) return;
+        var best = YtPick.PickVideo(v, AutoHeight(0), _settings.YouTubePreferH264);
+        GearContent.Children.Add(Row("", "자동 (최고 화질" + (best != null ? $" · {best.QualityHeight}p" : "") + ")", null, () =>
+        {
+            _ytMaxHeight = 0;
+            ApplyYtQuality();
+        }, false, _ytMaxHeight <= 0));
+        foreach (var q in YtPick.Qualities(v))
+        {
+            var qq = q;
+            bool on = _ytMaxHeight > 0 && _ytChoice?.Video.Id == q.Format.Id;
+            GearContent.Children.Add(Row("", q.Label, q.Format.CodecName, () =>
+            {
+                _ytMaxHeight = qq.Height;
+                if (CurrentYt is { } cv && _ytChoice != null)
+                {
+                    SwitchYtStream(new YtChoice(qq.Format, _ytChoice.Audio));
+                    ShowToast("gear", "화질: " + qq.Label);
+                }
+                CloseGear();
+            }, false, on));
+        }
+    }
+
+    private void ApplyYtQuality()
+    {
+        var v = CurrentYt;
+        if (v != null && _ytChoice != null)
+        {
+            var video = YtPick.PickVideo(v, AutoHeight(_ytMaxHeight), _settings.YouTubePreferH264);
+            if (video != null && video.Id != _ytChoice.Video.Id) SwitchYtStream(new YtChoice(video, _ytChoice.Audio));
+            ShowToast("gear", "화질: " + YtQualityLabel());
+        }
+        CloseGear();
+    }
+
+    private void BuildYtAudioPage()
+    {
+        Header("오디오 트랙");
+        var v = CurrentYt;
+        if (v == null) return;
+        var tracks = YtPick.AudioTracks(v);
+        if (tracks.Count == 0) { GearContent.Children.Add(Row("", "영상과 함께 나오는 소리", null, () => { }, false, true)); return; }
+        foreach (var t in tracks)
+        {
+            var tt = t;
+            bool on = _ytChoice?.Audio?.Id == t.Format.Id;
+            GearContent.Children.Add(Row("", t.Label, null, () =>
+            {
+                _ytAudioLang = tt.IsOriginal ? "" : tt.Format.Language;
+                if (_ytChoice != null && _ytChoice.Audio?.Id != tt.Format.Id)
+                {
+                    SwitchYtStream(new YtChoice(_ytChoice.Video, tt.Format));
+                    ShowToast("music-notes", "오디오: " + tt.Label);
+                }
+                CloseGear();
+            }, false, on));
+        }
+    }
+
+    private void BuildYtSubPage()
+    {
+        Header("자막");
+        var v = CurrentYt;
+        if (v == null) return;
+        GearContent.Children.Add(Row("", "사용 안함", null, () =>
+        {
+            _extSub = null; SubText.Text = ""; _mp.SetSpu(-1); UpdateSubButton(); CloseGear();
+        }, false, _extSub == null));
+
+        var main = YtPick.MainCaptions(v);
+        foreach (var c in main)
+        {
+            var cc = c;
+            GearContent.Children.Add(Row("", c.Label, null, () => { CloseGear(); _ = LoadYtCaptionAsync(cc, quiet: false); },
+                false, _extSub != null && _ytCaption == c));
+        }
+        var tr = YtPick.TranslatedCaptions(v);
+        if (tr.Count > 0)
+        {
+            var current = _ytCaption?.Kind == YtCaptionKind.AutoTranslated && _extSub != null ? _ytCaption.Name : null;
+            GearContent.Children.Add(Row("translate", "자동 번역", current ?? "", () => OpenGear("yttr")));
+        }
+        if (main.Count == 0 && tr.Count == 0)
+            GearContent.Children.Add(Row("", "이 영상에는 자막이 없습니다", null, () => { }, false));
+        GearContent.Children.Add(Row("folder-open", "자막 파일 불러오기…", null, () => { CloseGear(); _ = PickSubtitleFileAsync(); }, chevron: false));
+        GearContent.Children.Add(Row("sliders-horizontal", "글자색 · 크기 설정", null, () => { CloseGear(); if (_fullscreen) SetFullscreen(false); Navigate(NavSettings); }, chevron: true));
+    }
+
+    private void BuildYtTranslatePage()
+    {
+        var b = Row("", "‹  자동 번역", null, () => OpenGear("ytsub"), chevron: false);
+        ((TextBlock)((Grid)b.Content!).Children[1]).FontWeight = FontWeight.SemiBold;
+        GearContent.Children.Add(b);
+        GearContent.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.FromArgb(50, 255, 255, 255)), Margin = new Thickness(0, 4) });
+        var v = CurrentYt;
+        if (v == null) return;
+        foreach (var c in YtPick.TranslatedCaptions(v))
+        {
+            var cc = c;
+            GearContent.Children.Add(Row("", c.Name, null, () => { CloseGear(); _ = LoadYtCaptionAsync(cc, quiet: false); },
+                false, _extSub != null && _ytCaption == c));
+        }
+    }
+
+    private void AddYtInfoLines(List<string> lines)
+    {
+        var item = CurrentItem;
+        var v = CurrentYt;
+        if (item == null || v == null) return;
+        lines.Add(v.Title);
+        if (!string.IsNullOrEmpty(v.Uploader)) lines.Add("채널  " + v.Uploader);
+        lines.Add(item.Path);
+        if (_ytChoice != null)
+        {
+            var f = _ytChoice.Video;
+            lines.Add($"화질  {f.Width} × {f.Height} · {Math.Round(f.Fps)}fps · {f.CodecName}" + (f.Tbr > 0 ? $" · {f.Tbr / 1000:0.0} Mbps" : ""));
+            if (_ytChoice.Audio is { } a) lines.Add($"오디오  {YtAudioLabel()} · {a.ACodec} · {a.Abr:0} kbps");
+        }
+        lines.Add("광고 없이 재생 중 (yt-dlp 스트림 직접 재생)");
+    }
+}

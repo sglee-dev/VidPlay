@@ -41,6 +41,27 @@ public sealed class AppSettings
     /// <summary>영상을 길게 누르고 있을 때의 재생 속도</summary>
     public float HoldSpeed { get; set; } = 2f;
 
+    // --- 유튜브 ---
+    /// <summary>기본 화질(최대 높이). 0 = 최고 화질.</summary>
+    public int YouTubeMaxHeight { get; set; } = 0;
+    /// <summary>H.264 화질 우선 (오래된 PC 에서 4K VP9/AV1 이 끊길 때).</summary>
+    public bool YouTubePreferH264 { get; set; } = false;
+    /// <summary>기본 음성 언어. 빈 값 = 원음.</summary>
+    public string YouTubeAudioLang { get; set; } = "";
+    /// <summary>기본 자막. 0=끔, 1=한국어(없으면 자동 번역), 2=영상 원래 언어</summary>
+    public int YouTubeSubMode { get; set; } = 0;
+    /// <summary>영상 속 광고 · 홍보 구간(SponsorBlock 에 표시된 곳)을 자동으로 건너뛴다.</summary>
+    public bool SkipSponsors { get; set; } = true;
+    /// <summary>유튜브 주소 → 영상 제목 (최근 재생 목록에 보여 줄 이름)</summary>
+    public Dictionary<string, string> OnlineTitles { get; set; } = new();
+
+    // --- 화면 ---
+    /// <summary>세로 영상이면 창을 세로로, 가로 영상이면 가로로 맞춘다.</summary>
+    public bool FitWindowToVideo { get; set; } = true;
+
+    /// <summary>최근 재생 기록을 남길지. 기본은 남기지 않음(설정에서 켤 수 있다).</summary>
+    public bool SaveRecent { get; set; } = false;
+
     // --- 저장 ---
     public string ScreenshotFolder { get; set; } = "";
     public List<string> Recent { get; set; } = new();
@@ -65,7 +86,12 @@ public sealed class AppSettings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new();
+            {
+                var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new();
+                // 기록 안 함이면 예전 파일에 남은 목록도 쓰지 않는다.
+                if (!s.SaveRecent) { s.Recent.Clear(); s.OnlineTitles.Clear(); }
+                return s;
+            }
         }
         catch { /* 손상된 설정은 기본값으로 */ }
         return new();
@@ -83,9 +109,11 @@ public sealed class AppSettings
 
     public void AddRecent(string path)
     {
+        if (!SaveRecent) return;
         Recent.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
         Recent.Insert(0, path);
         if (Recent.Count > 12) Recent.RemoveRange(12, Recent.Count - 12);
+        foreach (var k in OnlineTitles.Keys.Where(k => !Recent.Contains(k)).ToList()) OnlineTitles.Remove(k);
     }
 
     public void SetResume(string path, long ms)

@@ -608,6 +608,6 @@ public partial class MainWindow
             lines.Add($"화질  {f.Width} × {f.Height} · {Math.Round(f.Fps)}fps · {f.CodecName}" + (f.Tbr > 0 ? $" · {f.Tbr / 1000:0.0} Mbps" : ""));
             if (_ytChoice.Audio is { } a) lines.Add($"오디오  {YtAudioLabel()} · {a.ACodec} · {a.Abr:0} kbps");
         }
-        lines.Add("광고 없이 재생 중 (yt-dlp 스트림 직접 재생)");
+        lines.Add("yt-dlp 스트림 직접 재생");
     }
 }

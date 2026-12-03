@@ -52,12 +52,12 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 ## 현재 상태 (2026-12-03 저녁 기준)
 
 - 저장소: https://github.com/sglee-dev/VidPlay (**공개**, main). 커밋 작성자는 GitHub noreply 주소.
-- **v0.1.0 릴리스 공개됨**: `VidPlay-Setup-0.1.0.exe` (74,860,979 바이트, sha256 `fd6c4df3…9e1f`). GitHub Actions 빌드 성공(main, 태그 둘 다).
-  앱이 보는 `releases/latest` API 에서 로그인 없이 읽히는 것까지 확인함.
+- **v0.1.0 다시 공개 (2026-12-04)**: 버전을 0.1.0 부터 다시 시작하기로 해 2026-12-03 의 v0.1.0 릴리스 · 태그를 지우고, 유튜브 재생 등을 합친 main 으로 v0.1.0 을 새로 냈다. (예전 0.1.0 설치본은 같은 번호라 자동 업데이트로 받지 못함 — 다시 설치 필요)
+  다음 릴리스는 0.1.1 또는 0.2.0.
 - 문서 완료: README(스크린샷 `docs/images/`), docs/DEV-SETUP·ARCHITECTURE·SUBTITLES·RELEASING·BUILD, CONTRIBUTING, THIRD_PARTY_NOTICES, licenses/LGPL-2.1.txt.
 - 두 번째 PC(DESKTOP-7RGI27M)에서 `setup-dev.ps1` 끝까지 성공: 테스트 32개 통과, 빌드, 설치 파일 생성.
 - 64비트 libvlc 만 넣도록 바꿈(`VlcWindowsX86Enabled=false`) → 설치 파일 약 55MB. 게시본을 실행해 libvlc 로드까지 확인함. 실제 재생은 아직(이 PC 에 테스트 영상 없음).
-- **유튜브 재생 · 화면 개선: 브랜치 `youtube-playback`** (main 에 아직 합치지 않음, GitHub 에 push 됨). 다른 PC 에서 이어 하려면:
+- **유튜브 재생 · 화면 개선**: 브랜치 `youtube-playback` 에서 만들어 2026-12-04 main 에 합침. 다른 PC 에서 이어 하려면 `git pull` (main):
   `git fetch` → `git switch youtube-playback` → `.\scripts\setup-dev.ps1 -SkipInstaller`
   - 자동 시험으로 확인함 (세로 · 가로 · 4:3 영상 여러 개 — 목록은 대외비): 전체 화면 · Esc · 최대화(세로는 세로 최대화) · 대기열 · 설정 화면 넓힘 · 미니(I) · 극장(T) · ← → 이동 · 캡처 버튼에서 검은 여백 0, 화면 바뀔 때 영상 · 소리 계속 재생, 앱 오류 0.
   - 원본 영상에 구워진 검은 띠는 **그대로 보여 준다** (사용자 결정 — 자동 제거 기능은 만들었다가 뺐다).
@@ -83,7 +83,7 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 1. **[해결됨] 유튜브 소리**: 영상 · 소리를 따로 받던 방식(input-slave)은 4K 에서 소리가 늦게 와 버려졌다 → 유튜브 HLS(m3u8, 영상 · 소리 한 묶음)가 있으면 그걸로 재생하도록 바꿈(`UseHls`). 측정: 드라마 · BBB 20초 동안 버려진 소리 0. HLS 는 최대 1080p(영상에 따라 VP9 4K 가능)이고 더빙 음성을 고르면 예전 방식으로 돌아감 —  음소거 버튼이 거꾸로 되던 문제도 고침(설정을 기준으로 재생 시작마다 다시 적용). 2026-12-03 밤 확인: 드라마 자동(HLS) · BBB 4K 직접 선택(HLS, adaptive-maxheight=2160) · MrBeast 한국어 더빙(따로 받는 방식) 모두 소리 켜짐 · 20초 동안 20초 진행 · 버려진 소리 0 · 오류 0.
 2. [해결됨] 드라마 재생이 느리게 진행되던 것: HLS 로 바꾼 뒤 20초 동안 20초 진행 확인 (2026-12-03 밤)
 3. 실제 마우스 · 키보드로 길게 눌러 2/3배속(소리 포함) · ← 되감기 확인
-4. `youtube-playback` 브랜치를 main 에 합치기 → 0.2.0 릴리스 (`docs/RELEASING.md`)
+4. [완료] main 에 합치고 v0.1.0 으로 다시 릴리스 (2026-12-04)
 5. 설치 파일로 설치 → 여러 형식 영상(mkv, HEVC, 오디오 여러 개, 내장 자막) 재생 점검
 6. 이후 후보: 코드 서명, 영어 UI, 재생 목록 저장, 자막 검색
 

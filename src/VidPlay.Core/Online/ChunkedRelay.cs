@@ -17,7 +17,7 @@ public sealed class ChunkedRelay : IDisposable
 {
     public const long ChunkSize = 2 * 1024 * 1024;
     /// <summary>보내는 블록 뒤로 미리 받아 둘 블록 수.</summary>
-    public const int Prefetch = 3;
+    public const int Prefetch = 6;   // 4K(초당 약 2MB)도 몇 초 앞까지 받아 두어 소리 스트림이 밀리지 않게
 
     private readonly TcpListener _listener;
     private readonly HttpClient _http;

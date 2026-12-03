@@ -64,17 +64,21 @@ public partial class MainWindow
 
     private void InitPlayer(string[] startupFiles)
     {
-        var opts = new List<string> { "--no-video-title-show", "--no-snapshot-preview", "--no-sub-autodetect-file" };
+        var opts = new List<string> { "--no-video-title-show", "--no-snapshot-preview", "--no-sub-autodetect-file",
+            "--audio-time-stretch" };   // 배속 재생 때 소리도 빠르게 (음 높이는 그대로)
         if (!_settings.HardwareDecoding) opts.Add("--avcodec-hw=none");
         _libVLC = new LibVLC(opts.ToArray());
-#if DEBUG
-        // 개발용: libvlc 경고 · 오류를 trace.log 에 남긴다 (소리 끊김 같은 문제 원인 찾기)
         _libVLC.Log += (_, e) =>
         {
-            if (e.Level >= LogLevel.Warning)
-                Trace.WriteLine($"[vlc {e.Level}] {e.Module}: {e.Message}");
-        };
+            if (e.Level < LogLevel.Warning) return;
+            // 소리 감시: 늦게 도착해 버려지는 소리 조각 수를 센다 (OnTick 에서 많으면 다시 맞춤)
+            if (e.Message != null && e.Message.StartsWith("buffer too late", StringComparison.Ordinal))
+                Interlocked.Increment(ref _audioDrops);
+#if DEBUG
+            // 개발용: libvlc 경고 · 오류를 trace.log 에 남긴다
+            Trace.WriteLine($"[vlc {e.Level}] {e.Module}: {e.Message}");
 #endif
+        };
         _mp = new MediaPlayer(_libVLC)
         {
             EnableHardwareDecoding = _settings.HardwareDecoding,
@@ -331,6 +335,7 @@ public partial class MainWindow
         _extSub = null;
         SubText.Text = "";
         _videoW = _videoH = 0;
+
         UpdateFill();   // 새 영상: 확대(채우기)를 풀고 크기를 알게 되면 다시 계산
         _ytRetried = false;
         _skipSegs = Array.Empty<SkipSegment>();
@@ -599,6 +604,7 @@ public partial class MainWindow
         long len = _length > 0 ? _length : _mp.Length;
         long t = CurrentTime();
         SkipSponsorIfNeeded(t);   // 영상 속 광고 · 홍보 구간이면 건너뜀
+        CheckAudioDrops();        // 소리가 계속 버려지면 다시 맞춤
         CheckArrowReleased();
         if (!Seek.IsScrubbing)
         {

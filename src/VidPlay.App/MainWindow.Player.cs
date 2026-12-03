@@ -93,7 +93,7 @@ public partial class MainWindow
         _mp.EndReached += (_, _) => UI(OnEnded);
         _mp.EncounteredError += (_, _) => UI(() =>
         {
-            if (RetryYouTubeAfterError()) return;
+            if (RetryWithoutHlsIfInstantEnd() || RetryYouTubeAfterError()) return;
             BufferBox.IsVisible = false;
             ShowToast("x", CurrentItem?.IsYouTube == true ? "유튜브 영상을 재생할 수 없습니다" : "이 파일을 재생할 수 없습니다");
         });
@@ -544,6 +544,12 @@ public partial class MainWindow
     }
 
     private void OnEnded()
+    {
+        if (RetryWithoutHlsIfInstantEnd()) return;   // HLS 를 못 열어 바로 끝난 경우
+        OnEndedCore();
+    }
+
+    private void OnEndedCore()
     {
         if (_index >= 0 && _index < _queue.Count) _settings.ResumePositions.Remove(_queue[_index].Path);
         if (_settings.RepeatMode == 2) { PlayIndex(_index, allowResume: false); return; }

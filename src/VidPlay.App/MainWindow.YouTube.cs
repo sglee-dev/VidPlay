@@ -264,6 +264,7 @@ public partial class MainWindow
         _ytChoice = c;
         WatchStart(v, c, seekMs);
         _pendingSeekMs = seekMs;
+        _lastStartSeekMs = seekMs;
         _pendingSeekQuiet = quietSeek;
         BufferBox.IsVisible = true;
         BufferText.Text = "버퍼링 중…";
@@ -290,6 +291,7 @@ public partial class MainWindow
                 if (c.Audio != null) opts.Add(":input-slave=" + Via(c.Audio));
                 src = new Uri(Via(c.Video));
             }
+            _lastStartHls = UseHls(v); _streamStartedAt = DateTime.UtcNow;
             Trace.WriteLine($"[yt] play {(UseHls(v) ? "HLS" : "separate")} maxH={_ytMaxHeight} audio={_ytAudioLang} opts={string.Join(" ", opts.Where(o => !o.Contains("http")))}");
             using (var media = new Media(_libVLC, src, opts.ToArray()))
                 _mp.Play(media);
@@ -304,7 +306,11 @@ public partial class MainWindow
     private bool UseHls(YtVideo v)
     {
         if (string.IsNullOrEmpty(v.HlsManifest)) return false;
+        if (CurrentItem?.HlsFailed == true) return false;   // 이 영상은 HLS 로 열리지 않았다
         if (!string.IsNullOrEmpty(_ytAudioLang)) return false;
+        // 더빙 음성이 여러 개인 HLS 는 libvlc 3 이 열지 못하고 바로 끝난다 → 따로 받는 방식으로
+        if (v.Formats.Where(f => f.IsHls && !f.HasVideo && !string.IsNullOrEmpty(f.Language)).Select(f => f.Language).Distinct().Count() > 1)
+            return false;
         if (_ytMaxHeight > 0 && !v.Formats.Any(f => f.IsHls && f.HasVideo && f.QualityHeight == _ytMaxHeight))
             return false;
         return true;
@@ -315,6 +321,28 @@ public partial class MainWindow
     /// </summary>
     private static int HlsHeightLimit(YtVideo v, int qualityHeight) =>
         v.Formats.Where(f => f.IsHls && f.HasVideo && f.QualityHeight == qualityHeight).Select(f => f.Height).DefaultIfEmpty(qualityHeight).Max();
+
+    private bool _lastStartHls;
+    private DateTime _streamStartedAt;
+    private long _lastStartSeekMs;
+
+    /// <summary>
+    /// HLS 로 시작했는데 곧바로(15초 안, 0:00 근처에서) 끝나 버리면 HLS 를 못 연 것이다.
+    /// 이 영상은 영상 · 소리를 따로 받는 방식으로 다시 재생한다. 다시 했으면 true.
+    /// </summary>
+    private bool RetryWithoutHlsIfInstantEnd()
+    {
+        var item = CurrentItem;
+        if (item is not { IsYouTube: true } || item.Yt == null || !_lastStartHls || item.HlsFailed) return false;
+        if (DateTime.UtcNow - _streamStartedAt > TimeSpan.FromSeconds(15) || _mp.Time > 2000) return false;
+        item.HlsFailed = true;
+        Trace.WriteLine("[yt] HLS ended immediately -> retry with separate streams");
+        var c = YtPick.Choose(item.Yt, AutoHeight(_ytMaxHeight), _settings.YouTubePreferH264, _ytAudioLang);
+        if (c == null) return false;
+        _ended = false;
+        StartStream(item.Yt, c, Math.Max(0, _lastStartSeekMs), quietSeek: true);
+        return true;
+    }
 
     /// <summary>화질이나 오디오 트랙을 바꾼다. 보던 위치에서 이어서 재생한다.</summary>
     private void SwitchYtStream(YtChoice c)

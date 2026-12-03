@@ -290,6 +290,7 @@ public partial class MainWindow
                 if (c.Audio != null) opts.Add(":input-slave=" + Via(c.Audio));
                 src = new Uri(Via(c.Video));
             }
+            Trace.WriteLine($"[yt] play {(UseHls(v) ? "HLS" : "separate")} maxH={_ytMaxHeight} audio={_ytAudioLang} opts={string.Join(" ", opts.Where(o => !o.Contains("http")))}");
             using (var media = new Media(_libVLC, src, opts.ToArray()))
                 _mp.Play(media);
             if (Math.Abs(_rate - 1f) > 0.001f) _mp.SetRate(_rate);

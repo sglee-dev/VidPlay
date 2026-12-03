@@ -64,7 +64,9 @@ public partial class MainWindow : Window
         {
             bool active = btn == target;
             btn.Classes.Set("active", active);
-            page.IsVisible = active;
+            // 설정 · 정보 화면은 부드럽게 나타나게 (재생 화면은 영상 창이라 그대로)
+            if (page == PagePlayer) page.IsVisible = active;
+            else if (active != page.IsVisible) SetShown(page, active, fade: active);
             if (active) PageTitle.Text = page == PagePlayer ? (CurrentTitle ?? title) : title;
         }
         // 영상 위 컨트롤은 별도 창(덮개)이라 부모 페이지를 숨겨도 남는다. 영상 영역 자체를 숨겨야 같이 사라진다.
@@ -72,6 +74,7 @@ public partial class MainWindow : Window
         Video.IsVisible = PagePlayer.IsVisible;
         if (Video.IsVisible && _hasMedia && _mp.Hwnd == IntPtr.Zero)
             Dispatcher.UIThread.Post(() => { Video.MediaPlayer = null; Video.MediaPlayer = _mp; }, DispatcherPriority.Background);
+        WidenForPage();
         UpdateChrome();
     }
 
@@ -101,6 +104,7 @@ public partial class MainWindow : Window
     private static readonly int[] SeekChoices = { 5, 10, 15, 30 };
     private static readonly string[] EncChoices = { "", "UTF-8", "CP949", "SHIFT_JIS", "GBK", "BIG5" };
     private static readonly float[] HoldChoices = { 1.5f, 2f, 3f };
+    private static readonly int[] YtHeights = { 0, 2160, 1440, 1080, 720, 480, 360 };
     private static readonly (string Hex, string Name)[] SubColors =
     {
         ("#FFFFFF", "흰색"), ("#FFE14D", "노랑"), ("#7CE8FF", "하늘"), ("#9BF27A", "연두"), ("#FFB3D9", "분홍"), ("#FF9A3C", "주황"),
@@ -137,6 +141,7 @@ public partial class MainWindow : Window
         ThemeCombo.SelectedIndex = Math.Clamp(_settings.Theme, 0, 2);
         ShowQueueCheck.IsChecked = _settings.ShowQueue;
         ResumeCheck.IsChecked = _settings.ResumePlayback;
+        SaveRecentCheck.IsChecked = _settings.SaveRecent;
         AutoNextCheck.IsChecked = _settings.AutoPlayNext;
         AutoFolderCheck.IsChecked = _settings.AutoQueueFolder;
         SeekCombo.SelectedIndex = Math.Max(0, Array.IndexOf(SeekChoices, _settings.SeekSeconds));
@@ -148,6 +153,12 @@ public partial class MainWindow : Window
         SubOutlineCheck.IsChecked = _settings.SubtitleOutline;
         SubBoxCheck.IsChecked = _settings.SubtitleBox;
         HoldSpeedCombo.SelectedIndex = Math.Max(0, Array.IndexOf(HoldChoices, _settings.HoldSpeed));
+        YtQualityCombo.SelectedIndex = Math.Max(0, Array.IndexOf(YtHeights, _settings.YouTubeMaxHeight));
+        YtAudioCombo.SelectedIndex = string.IsNullOrEmpty(_settings.YouTubeAudioLang) ? 0 : 1;
+        YtSubCombo.SelectedIndex = Math.Clamp(_settings.YouTubeSubMode, 0, 2);
+        YtH264Check.IsChecked = _settings.YouTubePreferH264;
+        SkipSponsorCheck.IsChecked = _settings.SkipSponsors;
+        FitWindowCheck.IsChecked = _settings.FitWindowToVideo;
         BuildColorSwatches();
         ApplySubtitleStyle();
         ShotFolderBox.Text = _settings.EffectiveScreenshotFolder;
@@ -165,6 +176,18 @@ public partial class MainWindow : Window
         };
         ShowQueueCheck.IsCheckedChanged += (_, _) => { _settings.ShowQueue = ShowQueueCheck.IsChecked == true; UpdateChrome(); SaveSettings(); };
         ResumeCheck.IsCheckedChanged += (_, _) => { _settings.ResumePlayback = ResumeCheck.IsChecked == true; SaveSettings(); };
+        SaveRecentCheck.IsCheckedChanged += (_, _) =>
+        {
+            _settings.SaveRecent = SaveRecentCheck.IsChecked == true;
+            if (!_settings.SaveRecent)
+            {
+                // 안 함: 지금까지 남은 최근 재생 목록과 유튜브 제목 기록도 지운다.
+                _settings.Recent.Clear();
+                _settings.OnlineTitles.Clear();
+                RefreshRecent();
+            }
+            SaveSettings();
+        };
         AutoNextCheck.IsCheckedChanged += (_, _) => { _settings.AutoPlayNext = AutoNextCheck.IsChecked == true; SaveSettings(); };
         AutoFolderCheck.IsCheckedChanged += (_, _) => { _settings.AutoQueueFolder = AutoFolderCheck.IsChecked == true; SaveSettings(); };
         SeekCombo.SelectionChanged += (_, _) =>
@@ -186,6 +209,29 @@ public partial class MainWindow : Window
         HoldSpeedCombo.SelectionChanged += (_, _) =>
         {
             if (HoldSpeedCombo.SelectedIndex >= 0) _settings.HoldSpeed = HoldChoices[HoldSpeedCombo.SelectedIndex];
+            SaveSettings();
+        };
+        // 유튜브 기본값: 다음 영상부터 적용 (지금 보는 영상은 톱니바퀴 메뉴로)
+        YtQualityCombo.SelectionChanged += (_, _) =>
+        {
+            if (YtQualityCombo.SelectedIndex < 0) return;
+            _settings.YouTubeMaxHeight = YtHeights[YtQualityCombo.SelectedIndex];
+            if (!_loading) _ytMaxHeight = _settings.YouTubeMaxHeight;
+            SaveSettings();
+        };
+        YtAudioCombo.SelectionChanged += (_, _) =>
+        {
+            _settings.YouTubeAudioLang = YtAudioCombo.SelectedIndex == 1 ? "ko" : "";
+            if (!_loading) _ytAudioLang = _settings.YouTubeAudioLang;
+            SaveSettings();
+        };
+        YtSubCombo.SelectionChanged += (_, _) => { if (YtSubCombo.SelectedIndex >= 0) _settings.YouTubeSubMode = YtSubCombo.SelectedIndex; SaveSettings(); };
+        YtH264Check.IsCheckedChanged += (_, _) => { _settings.YouTubePreferH264 = YtH264Check.IsChecked == true; SaveSettings(); };
+        SkipSponsorCheck.IsCheckedChanged += (_, _) => { _settings.SkipSponsors = SkipSponsorCheck.IsChecked == true; SaveSettings(); };
+        FitWindowCheck.IsCheckedChanged += (_, _) =>
+        {
+            _settings.FitWindowToVideo = FitWindowCheck.IsChecked == true;
+            if (!_settings.FitWindowToVideo && _portraitFit) RestoreLandscape();
             SaveSettings();
         };
         AutoUpdateCheck.IsCheckedChanged += (_, _) => { _settings.AutoCheckUpdates = AutoUpdateCheck.IsChecked == true; SaveSettings(); };
@@ -222,7 +268,9 @@ public partial class MainWindow : Window
             ("Shift+< / Shift+>", "재생 속도 느리게 · 빠르게"),
             ("Shift+N / Shift+P", "다음 · 이전 영상"),
             ("P  ·  Q  ·  Ctrl+O", "스크린샷  ·  대기열 보이기  ·  파일 열기"),
+            ("Ctrl+V / Ctrl+Shift+V", "유튜브 링크 재생 · 대기열에 추가"),
         };
+        while (KeyGrid.RowDefinitions.Count < rows.Length) KeyGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         for (int i = 0; i < rows.Length; i++)
         {
             var k = new Border

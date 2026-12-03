@@ -7,11 +7,28 @@
         Title="VidPlay"
         Icon="avares://VidPlay/assets/app.ico"
         Width="1180" Height="760" MinWidth="720" MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="32"
         Background="{DynamicResource BgBrush}"
         FontFamily="Malgun Gothic, Segoe UI"
         DragDrop.AllowDrop="True">
 
-  <Grid ColumnDefinitions="Auto,*">
+  <Grid RowDefinitions="Auto,*">
+
+  <!-- ===== 창 제목 줄 (최소화·최대화·닫기 버튼 왼쪽에 전체 화면 버튼을 늘 보이게) =====
+       버튼 말고는 마우스를 통과시켜야 창을 끌어 옮기거나 더블클릭으로 최대화할 수 있다. -->
+  <Grid x:Name="TitleBar" Grid.Row="0" Height="32" ColumnDefinitions="Auto,*,Auto,140">
+    <Border Grid.ColumnSpan="4" Background="{DynamicResource SidebarBrush}" IsHitTestVisible="False"/>
+    <Image Source="avares://VidPlay/assets/logo.png" Width="16" Height="16" Margin="12,0,8,0" IsHitTestVisible="False"/>
+    <TextBlock Grid.Column="1" x:Name="TitleText" Text="{Binding $parent[Window].Title}" FontSize="12" VerticalAlignment="Center"
+               Foreground="{DynamicResource TextBrush}" Opacity="0.85" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+    <Button Grid.Column="2" x:Name="TitleFullButton" Classes="tbtn" ToolTip.Tip="전체 화면 (F)">
+      <local:PhIcon x:Name="TitleFullIcon" Kind="corners-out" Width="16" Height="16" Foreground="{DynamicResource TextBrush}"/>
+    </Button>
+  </Grid>
+
+  <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
 
     <!-- ===== 사이드바 ===== -->
     <Border x:Name="Rail" Grid.Column="0" Width="96" Background="{DynamicResource SidebarBrush}"
@@ -47,10 +64,11 @@
     <Grid Grid.Column="1" RowDefinitions="Auto,*">
 
       <!-- 상단 바 -->
-      <Border x:Name="TopBar" Grid.Row="0" Height="64" Background="{DynamicResource TopBarBrush}"
+      <Border x:Name="TopBar" Grid.Row="0" MinHeight="64" Padding="0,8" Background="{DynamicResource TopBarBrush}"
               BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,0,0,1">
         <Grid ColumnDefinitions="*,Auto" Margin="28,0,16,0">
-          <TextBlock x:Name="PageTitle" Classes="h1" Text="재생" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          <!-- 긴 제목(유튜브 등)은 줄을 바꾸고 글자를 줄여 전부 보이게 한다 (FitTitles) -->
+          <TextBlock x:Name="PageTitle" Classes="h1" Text="재생" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
           <Button Grid.Column="1" x:Name="UpdateBadge" Classes="primary" IsVisible="False" VerticalAlignment="Center"
                   ToolTip.Tip="설정에서 업데이트"/>
         </Grid>
@@ -77,7 +95,7 @@
                       Background="#B3000000" CornerRadius="16" Padding="16,6" IsHitTestVisible="False">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock x:Name="HoldText" Classes="ov" FontWeight="SemiBold" Text="2배속" VerticalAlignment="Center"/>
-                  <local:PhIcon Width="18" Height="18" Foreground="White" Kind="fast-forward-fill"/>
+                  <local:PhIcon x:Name="HoldIcon" Width="18" Height="18" Foreground="White" Kind="fast-forward-fill"/>
                 </StackPanel>
               </Border>
 
@@ -91,9 +109,9 @@
                       <Border Width="84" Height="84" CornerRadius="42" Background="{DynamicResource SurfaceBrush}" HorizontalAlignment="Center">
                         <local:PhIcon Classes="ico" Width="48" Height="48" Kind="play-circle" Foreground="{StaticResource AccentBrush}"/>
                       </Border>
-                      <TextBlock Classes="h1" Text="동영상을 여기에 끌어다 놓으세요" HorizontalAlignment="Center"/>
+                      <TextBlock Classes="h1" Text="동영상 및 링크를 여기에 끌어다 놓으세요" HorizontalAlignment="Center"/>
                       <TextBlock Classes="muted" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
-                                 Text="mp4 · mkv · avi · mov · wmv · flv · webm · ts · 음악 파일까지&#10;외부 코덱 설치 없이 대부분의 형식을 바로 재생합니다"/>
+                                 Text="mp4 · mkv · avi · mov · webm · 음악 파일과 유튜브 링크까지&#10;동영상은 코덱 설치 없이, 유튜브는 광고 없이 바로 재생합니다&#10;링크는 복사한 뒤 Ctrl+V 로 붙여 넣어도 됩니다"/>
                       <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,8,0,0">
                         <Button x:Name="OpenFileButton" Classes="primary" Content="파일 열기…"/>
                         <Button x:Name="OpenFolderButton" Classes="ghost" Content="폴더 열기…"/>
@@ -129,20 +147,32 @@
               </Border>
 
               <!-- 위쪽: 제목 -->
-              <Border x:Name="TopOverlay" VerticalAlignment="Top" Padding="22,14,22,36" IsVisible="False" IsHitTestVisible="False">
+              <Border x:Name="TopOverlay" VerticalAlignment="Top" Padding="22,14,112,36" IsVisible="False" IsHitTestVisible="False">
                 <Border.Background>
                   <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
                     <GradientStop Color="#B0000000" Offset="0"/><GradientStop Color="#00000000" Offset="1"/>
                   </LinearGradientBrush>
                 </Border.Background>
-                <TextBlock x:Name="OverlayTitle" Classes="ov" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="OverlayTitle" Classes="ov" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
               </Border>
 
+              <!-- 오른쪽 위 (전체 화면에서만): 화면 캡처 -->
+              <Button x:Name="TopShotButton" Classes="pb" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,8,54,0"
+                      IsVisible="False" ToolTip.Tip="화면 캡처 (P) · 저장 폴더는 설정에서">
+                <local:PhIcon Kind="camera"/>
+              </Button>
+
+              <!-- 오른쪽 위: 전체 화면 켜기/끄기 (컨트롤이 보일 때 함께 보인다) -->
+              <Button x:Name="TopFullButton" Classes="pb" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,8,12,0"
+                      IsVisible="False" ToolTip.Tip="전체 화면 (F)">
+                <local:PhIcon x:Name="TopFullIcon" Kind="corners-out"/>
+              </Button>
+
               <!-- 아래쪽: 컨트롤 막대 -->
-              <Border x:Name="BottomBar" VerticalAlignment="Bottom" Padding="14,34,14,8" IsVisible="False">
+              <Border x:Name="BottomBar" VerticalAlignment="Bottom" Padding="12,40,12,6" IsVisible="False">
                 <Border.Background>
                   <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                    <GradientStop Color="#00000000" Offset="0"/><GradientStop Color="#D0000000" Offset="1"/>
+                    <GradientStop Color="#00000000" Offset="0"/><GradientStop Color="#8C000000" Offset="0.55"/><GradientStop Color="#E0000000" Offset="1"/>
                   </LinearGradientBrush>
                 </Border.Background>
                 <StackPanel Spacing="0">
@@ -155,27 +185,32 @@
                     </Canvas>
                   </Grid>
 
-                  <Grid ColumnDefinitions="Auto,*,Auto">
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
+                  <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,0">
+                    <!-- 왼쪽: 재생 조작 · 볼륨 · 시간 -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="0">
                       <Button x:Name="PrevButton" Classes="pb" ToolTip.Tip="이전 (Shift+P)"><local:PhIcon Kind="skip-back-fill"/></Button>
-                      <Button x:Name="PlayButton" Classes="pb big" ToolTip.Tip="재생 / 일시정지 (K, Space)"><local:PhIcon x:Name="PlayIcon" Kind="play-fill"/></Button>
+                      <Button x:Name="PlayButton" Classes="pb big" Margin="2,0" ToolTip.Tip="재생 / 일시정지 (K, Space)"><local:PhIcon x:Name="PlayIcon" Kind="play-fill"/></Button>
                       <Button x:Name="NextButton" Classes="pb" ToolTip.Tip="다음 (Shift+N)"><local:PhIcon Kind="skip-forward-fill"/></Button>
+                      <Border Classes="pbsep" x:Name="LeftSep"/>
                       <Button x:Name="MuteButton" Classes="pb" ToolTip.Tip="음소거 (M)"><local:PhIcon x:Name="VolIcon" Kind="speaker-high"/></Button>
-                      <local:ScrubBar x:Name="VolBar" Width="84" Height="24" Value="0.8" Fill="White" Cursor="Hand" VerticalAlignment="Center"/>
-                      <TextBlock x:Name="TimeText" Classes="ov" Margin="12,0,0,0" VerticalAlignment="Center" Text="0:00 / 0:00"/>
+                      <local:ScrubBar x:Name="VolBar" Width="72" Height="22" Value="0.8" Fill="White" Cursor="Hand" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="TimeText" Classes="ov" FontSize="13" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" Text="0:00 / 0:00"/>
                     </StackPanel>
 
-                    <TextBlock x:Name="ChapterText" Grid.Column="1" Classes="ov" Opacity="0.85" Margin="10,0" VerticalAlignment="Center"
+                    <TextBlock x:Name="ChapterText" Grid.Column="1" Classes="ov" FontSize="13" Opacity="0.85" Margin="10,0" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis"/>
 
+                    <!-- 오른쪽: [자막 · 속도 · 설정] | [스크린샷 · 대기열] | [미니 · 극장 · 전체 화면] -->
                     <StackPanel Grid.Column="2" x:Name="RightButtons" Orientation="Horizontal" Spacing="0">
                       <Button x:Name="SubButton" Classes="pb" ToolTip.Tip="자막 켜기/끄기 (C)"><local:PhIcon Kind="closed-captioning"/></Button>
                       <Button x:Name="SpeedButton" Classes="pb chip" ToolTip.Tip="재생 속도 ( &lt; / &gt; )">
                         <TextBlock x:Name="SpeedText" Classes="ov" FontWeight="SemiBold" Text="1x"/>
                       </Button>
-                      <Button x:Name="GearButton" Classes="pb" ToolTip.Tip="설정"><local:PhIcon Kind="gear"/></Button>
+                      <Button x:Name="GearButton" Classes="pb" ToolTip.Tip="설정 (화질 · 자막 · 오디오)"><local:PhIcon Kind="gear"/></Button>
+                      <Border Classes="pbsep" x:Name="RightSep1"/>
                       <Button x:Name="ShotButton" Classes="pb" ToolTip.Tip="스크린샷 (P)"><local:PhIcon Kind="camera"/></Button>
                       <Button x:Name="QueueButton" Classes="pb" ToolTip.Tip="대기열 (Q)"><local:PhIcon Kind="list-bullets"/></Button>
+                      <Border Classes="pbsep" x:Name="RightSep2"/>
                       <Button x:Name="MiniButton" Classes="pb" ToolTip.Tip="미니 플레이어 (I)"><local:PhIcon x:Name="MiniIcon" Kind="picture-in-picture"/></Button>
                       <Button x:Name="TheaterButton" Classes="pb" ToolTip.Tip="극장 모드 (T)"><local:PhIcon Kind="monitor"/></Button>
                       <Button x:Name="FullButton" Classes="pb" ToolTip.Tip="전체 화면 (F)"><local:PhIcon x:Name="FullIcon" Kind="corners-out"/></Button>
@@ -216,7 +251,7 @@
                                       Foreground="{StaticResource AccentBrush}"/>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                           <TextBlock Text="{Binding Title}" FontWeight="{Binding TitleWeight}" TextTrimming="CharacterEllipsis"/>
-                          <TextBlock Classes="muted" FontSize="11" Text="{Binding Dir}" TextTrimming="PathSegmentEllipsis"/>
+                          <TextBlock Classes="muted" FontSize="11" Text="{Binding Dir}" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                         <Button Grid.Column="2" Classes="iconbtn" Width="28" Height="28" Tag="{Binding}"
                                 Click="OnQueueRemoveClick" ToolTip.Tip="대기열에서 제거">
@@ -258,6 +293,7 @@
               <StackPanel Spacing="10">
                 <TextBlock Classes="h2" Text="재생"/>
                 <CheckBox x:Name="ResumeCheck" Content="이전에 보던 위치부터 이어서 재생"/>
+                <CheckBox x:Name="SaveRecentCheck" Content="최근 재생 기록 저장 (끄면 기록을 남기지 않고 지금까지의 기록도 지움)"/>
                 <CheckBox x:Name="AutoNextCheck" Content="끝나면 다음 영상 자동 재생"/>
                 <CheckBox x:Name="AutoFolderCheck" Content="파일을 열면 같은 폴더의 영상도 대기열에 추가"/>
                 <Grid ColumnDefinitions="200,220">
@@ -315,7 +351,45 @@
 
             <Border Classes="card">
               <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="유튜브"/>
+                <Grid ColumnDefinitions="200,260">
+                  <TextBlock Text="기본 화질" VerticalAlignment="Center"/>
+                  <ComboBox Grid.Column="1" x:Name="YtQualityCombo" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="최고 화질 (자동)"/>
+                    <ComboBoxItem Content="2160p (4K)"/>
+                    <ComboBoxItem Content="1440p"/>
+                    <ComboBoxItem Content="1080p"/>
+                    <ComboBoxItem Content="720p"/>
+                    <ComboBoxItem Content="480p"/>
+                    <ComboBoxItem Content="360p"/>
+                  </ComboBox>
+                </Grid>
+                <Grid ColumnDefinitions="200,260">
+                  <TextBlock Text="기본 음성" VerticalAlignment="Center"/>
+                  <ComboBox Grid.Column="1" x:Name="YtAudioCombo" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="원음"/>
+                    <ComboBoxItem Content="한국어 더빙 (있으면)"/>
+                  </ComboBox>
+                </Grid>
+                <Grid ColumnDefinitions="200,260">
+                  <TextBlock Text="기본 자막" VerticalAlignment="Center"/>
+                  <ComboBox Grid.Column="1" x:Name="YtSubCombo" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="끔"/>
+                    <ComboBoxItem Content="한국어 (없으면 자동 번역)"/>
+                    <ComboBoxItem Content="영상 원래 언어"/>
+                  </ComboBox>
+                </Grid>
+                <CheckBox x:Name="YtH264Check" Content="H.264 화질 우선 (4K 영상이 끊기는 PC 용, 최대 1080p)"/>
+                <CheckBox x:Name="SkipSponsorCheck" Content="영상 속 광고 · 홍보 구간 자동 건너뛰기 (SponsorBlock)"/>
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                           Text="유튜브 링크를 끌어다 놓거나 Ctrl+V 로 붙여 넣으면 광고 없이 재생합니다 (Ctrl+Shift+V 는 대기열에 추가). 재생 중에는 톱니바퀴 메뉴에서 화질 · 오디오 트랙 · 자막 · 자동 번역을 바로 바꿀 수 있습니다. 영상 주소는 yt-dlp(공개 프로그램)로 얻습니다."/>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="10">
                 <TextBlock Classes="h2" Text="영상 엔진"/>
+                <CheckBox x:Name="FitWindowCheck" Content="영상 방향에 맞춰 창 모양 자동 조절 (세로 드라마 · 쇼츠는 세로 창)"/>
                 <CheckBox x:Name="HwCheck" Content="하드웨어 디코딩 사용 (GPU 가속 · 다음 실행부터 적용)"/>
                 <Grid ColumnDefinitions="200,260">
                   <TextBlock Text="길게 눌렀을 때 속도" VerticalAlignment="Center"/>
@@ -328,11 +402,12 @@
 
             <Border Classes="card">
               <StackPanel Spacing="10">
-                <TextBlock Classes="h2" Text="스크린샷"/>
+                <TextBlock Classes="h2" Text="화면 캡처"/>
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBox x:Name="ShotFolderBox" IsReadOnly="True"/>
                   <Button x:Name="BrowseShotButton" Grid.Column="1" Classes="ghost" Content="찾아보기…" Margin="8,0,0,0"/>
                 </Grid>
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="캡처한 화면을 저장할 폴더입니다. 재생 중 P 키, 아래 카메라 버튼, 전체 화면 오른쪽 위 카메라 버튼으로 캡처합니다."/>
               </StackPanel>
             </Border>
 
@@ -391,5 +466,6 @@
 
       </Grid>
     </Grid>
+  </Grid>
   </Grid>
 </Window>

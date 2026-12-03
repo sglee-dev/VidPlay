@@ -1,0 +1,99 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using VidPlay.Core.Online;
+using Xunit;
+
+namespace VidPlay.Tests;
+
+public class ChunkedRelayTests
+{
+    [Theory]
+    [InlineData(null, 1000, 0, 999)]
+    [InlineData("bytes=0-", 1000, 0, 999)]
+    [InlineData("bytes=100-", 1000, 100, 999)]
+    [InlineData("bytes=100-199", 1000, 100, 199)]
+    [InlineData("bytes=900-5000", 1000, 900, 999)]
+    [InlineData("bytes=-50", 1000, 950, 999)]
+    public void TryParseRange_Valid(string? header, long total, long start, long end)
+    {
+        Assert.True(ChunkedRelay.TryParseRange(header, total, out var s, out var e));
+        Assert.Equal(start, s);
+        Assert.Equal(end, e);
+    }
+
+    [Theory]
+    [InlineData("bytes=1000-")]
+    [InlineData("bytes=200-100")]
+    [InlineData("items=0-1")]
+    [InlineData("bytes=abc")]
+    public void TryParseRange_Invalid(string header) => Assert.False(ChunkedRelay.TryParseRange(header, 1000, out _, out _));
+
+    [Fact]
+    public void ClenOf_ReadsGooglevideoLength()
+    {
+        Assert.Equal(12345, ChunkedRelay.ClenOf("https://x.googlevideo.com/videoplayback?itag=140&clen=12345&dur=10"));
+        Assert.Null(ChunkedRelay.ClenOf("https://x/videoplayback?itag=140"));
+    }
+
+    /// <summary>가짜 원본 서버(구간 요청만 받음)를 두고, 중계기가 4MB 넘는 범위를 여러 구간으로 나눠 이어 주는지 본다.</summary>
+    [Fact]
+    public async Task Relay_SplitsIntoChunks_AndHonorsClientRange()
+    {
+        var data = new byte[ChunkedRelay.ChunkSize * 2 + 12345];
+        new Random(1).NextBytes(data);
+        var upstreamRanges = new List<string>();
+
+        var listener = new HttpListener();
+        int port = FreePort();
+        listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        listener.Start();
+        var serve = Task.Run(async () =>
+        {
+            while (listener.IsListening)
+            {
+                HttpListenerContext ctx;
+                try { ctx = await listener.GetContextAsync(); } catch { break; }
+                var range = ctx.Request.Headers["Range"] ?? "";
+                lock (upstreamRanges) upstreamRanges.Add(range);
+                Assert.True(ChunkedRelay.TryParseRange(range, data.Length, out var s, out var e));
+                ctx.Response.StatusCode = 206;
+                ctx.Response.AddHeader("Content-Range", $"bytes {s}-{e}/{data.Length}");
+                ctx.Response.ContentLength64 = e - s + 1;
+                await ctx.Response.OutputStream.WriteAsync(data.AsMemory((int)s, (int)(e - s + 1)));
+                ctx.Response.Close();
+            }
+        });
+
+        using var relay = new ChunkedRelay();
+        var url = relay.Register($"http://127.0.0.1:{port}/file?clen={data.Length}", "UA/1");
+        using var http = new HttpClient();
+
+        // 전체 받기 → 3구간(4MB, 4MB, 나머지)
+        var all = await http.GetByteArrayAsync(url);
+        Assert.Equal(data, all);
+        Assert.Equal(3, upstreamRanges.Count);
+        Assert.All(upstreamRanges, r => Assert.StartsWith("bytes=", r));
+
+        // 중간부터 (뒤로 탐색 · 되감기) → 이미 받은 블록이라 인터넷(원본)에 다시 요청하지 않는다
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(ChunkedRelay.ChunkSize + 1000, null);
+        using var resp = await http.SendAsync(req);
+        Assert.Equal(HttpStatusCode.PartialContent, resp.StatusCode);
+        var tail = await resp.Content.ReadAsByteArrayAsync();
+        Assert.Equal(data.AsSpan((int)ChunkedRelay.ChunkSize + 1000).ToArray(), tail);
+        Assert.Equal(3, upstreamRanges.Count);
+        Assert.Equal(data.Length, relay.CachedBytes);
+
+        listener.Stop();
+    }
+
+    private static int FreePort()
+    {
+        var l = new TcpListener(IPAddress.Loopback, 0);
+        l.Start();
+        int p = ((IPEndPoint)l.LocalEndpoint).Port;
+        l.Stop();
+        return p;
+    }
+}

@@ -13,6 +13,28 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 .\scripts\make-installer.ps1                  # artifacts\installer\VidPlay-Setup-<버전>.exe
 ```
 
+## 다른 PC 에서 곧장 이어 하기 (2026-12-04 밤 기준 — 여기부터 읽을 것)
+
+1. 처음 한 번: `git clone https://github.com/sglee-dev/VidPlay.git` → 폴더에서 `.\scripts\setup-dev.ps1 -SkipInstaller` (도구 설치 · 복원 · 테스트 262개 · 빌드). 이미 받아 둔 PC 는 `git switch main` → `git pull` 뒤 같은 스크립트.
+2. 실행: `dotnet run --project src\VidPlay.App` (개발 빌드는 `%APPDATA%\VidPlay\trace.log` 에 추적 기록).
+3. 모든 작업은 `main` 에 있다. 마지막 정식 버전 **v0.1.6**(Release 에 설치 파일 + `VidPlay-Manual-0.1.6.pdf`), 지금 개발 버전 **0.1.7**.
+4. 바로 할 일 → 아래 '다음에 할 일' 의 **A** 항목.
+
+**이 PC 에 없고 저장소에도 없는 것** (일부러 올리지 않음): 사용자의 시험용 URL · 플레이리스트 파일(유출 금지, 내용 출력 · 커밋 금지), 대화 기록 PDF(대외비, `.gitignore`), 블러 전 원본 스크린샷(`samples/private/`), 설정 파일(`%APPDATA%\VidPlay\settings.json`).
+
+**작업 규칙 (Claude 메모리에 있던 것 — 새 PC 에도 그대로 지킬 것)**
+- 사용자에게 보이는 모든 글(중간 안내 · 요약 포함)은 **항상 한국어**. 쉬운 말로.
+- 문서 · 릴리스 노트 · 앱 문구에 '팝업 · 광고 차단', '유튜브 광고 차단/없이' 같은 문구 · 뉘앙스 금지.
+- 대화 기록 저장 파일은 대외비 — GitHub 에 절대 올리지 않는다. 사용자가 저장을 부탁하면 바탕화면에 `(대화 기록 PDF — 이름 대외비)` (지금까지 #4).
+- 커밋 · 푸시는 사용자가 부탁할 때만. 작성자 `-c user.name=Sglee -c user.email=363780423+sglee-dev@users.noreply.github.com`, 메시지 끝에 Co-Authored-By 줄.
+- 유튜브 시험은 무작위 `ytsearch` 로만, 쿠키 · 봇 확인 우회 금지. 화면을 찍으면 앱 창만, 사용자 URL 리스트 같은 개인 내용이 찍히면 바로 지운다.
+- 시험 스크립트는 `settings.json` 을 원래대로 되돌린다. 실제 미니 브라우저 기록 폴더(`%LOCALAPPDATA%\VidPlay\browser`)는 건드리지 않는다 — 시험은 Debug 빌드 + `VIDPLAY_BROWSER_DIR` 로 임시 폴더.
+- 작업이 끝나면 앱을 다시 빌드해 실행해 둔다.
+- 사용설명서를 고치면 PDF 를 다시 만들고(아래 명령), 쪽마다 그림으로 바꿔 깨진 곳이 없는지 본 뒤 Release 에 영문 이름으로 다시 올린다:
+  `msedge --headless=new --disable-gpu --no-pdf-header-footer --print-to-pdf="<저장소>\docs\VidPlay-사용설명서.pdf" file:///<저장소 경로, / 로>/docs/manual/manual.html`
+  → `gh release upload v<버전> "<복사본>\VidPlay-Manual-<버전>.pdf#VidPlay 사용설명서 <버전> (PDF)" --clobber`
+  (PDF 그림 확인: poppler 가 없으면 `net8.0-windows10.0.19041.0` 콘솔에서 `Windows.Data.Pdf` 로 쪽을 PNG 로 렌더)
+
 ## 구조
 
 - `src/VidPlay.Core` — UI·libvlc 와 무관한 로직: `MediaFormats`, `Online/YouTube.cs`(링크 인식, yt-dlp JSON 해석, 화질·원음·자막 고르기, yt-dlp 실행·내려받기), `Online/ChunkedRelay.cs`(유튜브 스트림 2MB 구간 중계 · 미리 받기 · 메모리 캐시), `Online/SponsorBlock.cs`(영상 속 광고 구간), `Subtitles/Subtitle.cs`(srt·smi·vtt·ass 파서, 인코딩 판별, 같은 이름 자막 찾기), `Update/UpdateChecker.cs`. 여기 코드는 반드시 테스트를 붙인다.
@@ -53,7 +75,7 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 - 버전은 `Directory.Build.props` 의 `<VersionPrefix>` 한 곳. 정식 릴리스 전 개발 빌드는 `0.1.1-dev.<빌드 번호>`(빌드 번호 = git 커밋 수, 제목 줄에 `Ver 0.1.1 · Build N`), 태그가 붙은 커밋만 정식 번호(docs/RELEASING.md). 릴리스 = 버전 확인 + `CHANGELOG.md` + `v<버전>` 태그 push (GitHub Actions 가 설치 파일을 Release 에 올림).
 - 자동 업데이트는 `UpdateChecker.Owner/Repo` (`sglee-dev/VidPlay`) 의 **공개** Release 를 본다. 저장소가 비공개면 업데이트 확인이 동작하지 않는다.
 
-## 현재 상태 (2026-12-04 아침 기준)
+## 현재 상태 (2026-12-04 밤 기준)
 
 - **v0.1.6 (2026-12-04 밤)**: 미니 브라우저 시크릿 모드(`WebView2Host.SetInPrivate` — 프로필은 컨트롤러 만들 때 정해지므로 닫고 새로 만듦, 설정 `BrowserPrivate`), 기록 지우기(설정 > 종료, Core `BrowserData`; WebView2 는 프로세스가 끝날 때까지 파일을 쥐므로 종료 뒤 `VidPlay.exe --clear-browser-data <pid>` 도우미가 지움, 제거 시 browser 폴더 삭제), 사이트별 새 창 허용(Core `PopupAllowList`, `BrowserPopupWindow`), 전체 화면 위 · 아래 띠에 마우스 → 정보 다시 보임(`InRevealZone`), 띠 밖에서만 길게 눌러 배속, 캡처 알림은 오른쪽 아래 작게, 사용설명서 새 디자인(17쪽, 문장을 실제 동작과 하나씩 대조해 고침). 시험용 브라우저 폴더는 Debug 의 `VIDPLAY_BROWSER_DIR`(실제 프로필은 건드리지 않음). 릴리스 뒤 VersionPrefix 는 0.1.7.
 - **v0.1.5 (2026-12-04 저녁)**: 배속 전환 끊김 줄임(`MainWindow.RateFade.cs` `ChangeRate`) — libvlc 3 은 속도를 바꾸면 소리 시각이 '지연 × |1/새속도 − 1/옛속도|' 만큼 어긋나 소리를 버리거나 빈 소리를 넣는다(고정값, 설정으로 못 끔. 유튜브 HLS 지연 ≈1.28초 → 2배속 약 0.62초, 내 PC 파일 ≈ file-caching + 0.38초). 그래서 바꾸기 직전 소리를 50ms 에 줄이고 끊긴 구간(새 속도 기준) 뒤 220ms 에 걸쳐 다시 키운다. 내 PC 파일은 `:file-caching=30`(공유 폴더 제외). 속도 바꾼 뒤 3초는 `CheckAudioDrops` 다시 맞춤 안 함. 정보 받는 중 플레이리스트를 비우면 '정보를 가져오는 중…' 이 남던 것 고침(`ResetToIdle`). 릴리스(설치 파일 59.8MB, Actions 성공) 뒤 VersionPrefix 는 0.1.6.
@@ -63,8 +85,8 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 - **v0.1.3 (2026-12-04 오후, 유튜브 버퍼링 고침)**: libvlc 3 은 유튜브 HLS 에 자막 트랙 · 더빙 음성 여러 개가 있으면 열자마자 끝내고, 그러면 '따로 받기'(input-slave)로 넘어가는데 이 방식은 이어보기 · 이동 때 멈춤(buffer deadlock) → 화질이 계속 내려갔음. 그래서 유튜브 HLS 목록을 앱이 받아 `HlsOneAudio.Clean` 으로 고친 파일(%TEMP%\VidPlay\hls-*.m3u8)로 연다: 자막 트랙 빼기 · 음성 하나 · 같은 해상도는 H.264. '자동' 화질은 모니터 짧은 변에 맞춤(4K HLS 는 시작 15초). HLS 는 앞 이동이 끝나기 전 다시 이동하면 거절 → 온라인 이동은 0.3초 모아 한 번(`QueueOnlineSeek`). 중계기 403 은 화질을 낮추지 않고 HLS · 새 주소로(`RecoverFromRefusal`). 시험은 사용자 시험 파일의 링크(내용 유출 금지)와 무작위 검색으로.
 - **v0.1.2 릴리스 (2026-12-04 오후)**: 미니 브라우저 · 다른 동영상 사이트 · 플레이리스트 파일 · 화질 표시 · 전체 화면 '기본 화면' 버튼 · 보통 창 자동 숨김 없앰 · 최적화(설치본 ReadyToRun) 를 모아 냄. 0.1.1 은 정식으로 내지 않고 건너뜀. 사용설명서 그림 4장을 0.1.2 화면으로 다시 찍음(영상 · 제목 · 채널 블러, 원본은 `samples/private/screenshots/`). 릴리스 뒤 VersionPrefix 는 0.1.3.
 
-- **미니 브라우저 (2026-12-04 오후, 아직 커밋 안 함)**: 만들고 실행해 확인함 — 주소 · 검색, uBOL 받기 · 등록, Ctrl+V 로 URL 추가, 리스트 누르면 이동 · 고른 줄 강조, 페이지 제목 받아 오기(Core `PageTitle`), 파일 끌어놓기(Core `UrlFileReader`, 실제 끌어놓기 확인: 시험 파일에서 226개 모두), 파일 저장 · 불러오기(Core `UrlListFile`, ⋮ 메뉴 · Ctrl+S · Ctrl+O). 시험용 URL 파일은 사용자 PC 에만 있고 저장소에 넣지 않는다(유출 금지), 항상 위, 목록 접기/펴기(웹 화면 넓이 맞춤). 아직: 실제 브라우저에서 끌어놓기, 팝업 막힘 알림 줄, 첫 실행 동의 창(시험 PC 는 settings 의 `BrowserUBlockChoice=1`). 창 제목은 '영상플레이어', 화면 '대기열' → '플레이리스트'.
-- **플레이리스트 파일 (2026-12-04, 아직 커밋 안 함)**: 접기 · 펴기(좁은 띠), ⋮ 저장 · 불러오기(동영상 링크만), 재생 중 강조, 목록 파일 끌어놓기 → 동영상 링크만 확인 후 추가. 시험 파일로 확인: 링크 1079개 → 없어진 183개 빼고 896개 추가. 시험용 링크 파일은 사용자 PC 에만 있고 저장소에 넣지 않는다(유출 금지). 대화 기록 저장 파일은 대외비 — 절대 GitHub 에 올리지 않는다(.gitignore).
+- **미니 브라우저 (2026-12-04 오후, v0.1.2 에 포함)**: 만들고 실행해 확인함 — 주소 · 검색, uBOL 받기 · 등록, Ctrl+V 로 URL 추가, 리스트 누르면 이동 · 고른 줄 강조, 페이지 제목 받아 오기(Core `PageTitle`), 파일 끌어놓기(Core `UrlFileReader`, 실제 끌어놓기 확인: 시험 파일에서 226개 모두), 파일 저장 · 불러오기(Core `UrlListFile`, ⋮ 메뉴 · Ctrl+S · Ctrl+O). 시험용 URL 파일은 사용자 PC 에만 있고 저장소에 넣지 않는다(유출 금지), 항상 위, 목록 접기/펴기(웹 화면 넓이 맞춤). 아직: 실제 브라우저에서 끌어놓기, 팝업 막힘 알림 줄, 첫 실행 동의 창(시험 PC 는 settings 의 `BrowserUBlockChoice=1`). 창 제목은 '영상플레이어', 화면 '대기열' → '플레이리스트'.
+- **플레이리스트 파일 (2026-12-04, v0.1.2 에 포함)**: 접기 · 펴기(좁은 띠), ⋮ 저장 · 불러오기(동영상 링크만), 재생 중 강조, 목록 파일 끌어놓기 → 동영상 링크만 확인 후 추가. 시험 파일로 확인: 링크 1079개 → 없어진 183개 빼고 896개 추가. 시험용 링크 파일은 사용자 PC 에만 있고 저장소에 넣지 않는다(유출 금지). 대화 기록 저장 파일은 대외비 — 절대 GitHub 에 올리지 않는다(.gitignore).
 - **다른 PC 에서 이어 하기**: `git switch main` → `git pull` → `.\scripts\setup-dev.ps1 -SkipInstaller`. 모든 작업이 main 에 있다(열린 브랜치 없음).
 - **사용설명서 완료 (2026-12-04)**: `docs/VidPlay-사용설명서.pdf`(12쪽, 원본 `docs/manual/manual.html`), v0.1.0 Release 에 `VidPlay-Manual-0.1.0.pdf` 로도 올림(GitHub 는 첨부 파일 이름의 한글을 지우므로 영문 이름 + 한글 표시 이름). 문서 사진은 영상 · 제목 · 채널/경로를 블러.
 - **문구 규칙**: 사용자 요청으로 '유튜브처럼 / 유튜브식 / 유튜브와 같은' 같은 비유 문구와 '(유튜브) 광고 없이' 및 같은 뉘앙스의 문구(광고 차단 · 광고 제거 · ad-free 등)는 앞으로도 문서 · 앱 · 저장소 소개 · 릴리스 노트에 쓰지 않는다. **사용설명서 같은 문서에는 팝업 · 광고 차단, 유튜브 광고 차단 같은 문구 · 뉘앙스도 쓰지 않는다** (2026-12-04, SponsorBlock 은 협찬 · 홍보 구간으로). (앱 정보 화면 문구 변경은 다음 릴리스에 반영)
@@ -93,6 +115,13 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
   - `scripts/setup-dev.ps1` 의 winget 설치 단계 (두 번째 PC 에서는 도구가 이미 다 있어서 건너뜀)
 
 ## 다음에 할 일 (추천 순서)
+
+**A. [2026-12-04 밤 — 0.1.7 에서 바로 할 것]** 사용설명서를 코드와 대조하다 찾은 앱 쪽 문제 (아직 안 고침):
+   1. 협찬 구간을 건너뛸 때 앱 알림 라벨이 '광고' 로 나옴(`Core\Online\SponsorBlock.cs` 13행 근처) → '협찬 · 홍보' 등으로 (문구 규칙).
+   2. 미니 브라우저 URL 리스트: 파일 · 폴더에서 불러올 때는 동영상 링크를 빼는데, Ctrl+V · 링크 글자 끌어놓기는 거르지 않아 동영상 링크도 들어감(`BrowserWindow.axaml.cs` 붙여 넣기 · 끌어놓기 부분) → 같은 규칙으로 맞출지 사용자에게 확인.
+   3. 플레이리스트 파일 불러오기에서 유튜브가 아닌 링크가 '이미 있는 N개' 로 잘못 세어짐(`MainWindow.Playlist.cs` 42~43행 근처, Core `VideoLinks` 는 유튜브만 꺼냄).
+   4. 설정 · 정보 화면에서는 Esc 가 동작하지 않는데 '기본 화면으로' 버튼 툴팁에 "(Esc)" 가 있음(`MainWindow.Player.cs` OnKey 앞부분, `MainWindow.axaml` ExitPageButton).
+   - 고친 뒤 테스트 · 앱 실행 확인, CHANGELOG [Unreleased] 에 기록. 릴리스는 사용자가 부탁할 때.
 
 0. **[2026-12-04 설치 파일 시험 — 이어서 할 것]** `make-installer.ps1` 로 VidPlay-Setup-0.1.0.exe(54.9MB) 생성, 테스트 89개 통과. `/VERYSILENT /CURRENTUSER` 설치 확인: `%LOCALAPPDATA%ProgramsVidPlay`(200MB, libvlc 64비트만 322개), 시작 메뉴, 제거 항목, 연결 프로그램(.mp4 OpenWithProgids) 정상. **이 PC 에는 지금 설치된 상태**(제거 시험은 아직).
    - [해결됨] 설치된 앱에서 무작위 세로 영상이 0:00 에서 멈추던 문제: 더빙 음성이 여러 개인 영상의 HLS 를 libvlc 3 이 열지 못하고 바로 끝남 → 더빙이 여러 개면 처음부터 따로 받는 방식, HLS 가 15초 안에 0:00 에서 끝나면 자동으로 따로 받는 방식으로 다시 재생(`RetryWithoutHlsIfInstantEnd`). 개발 빌드 · 설치본 모두 재생 확인.

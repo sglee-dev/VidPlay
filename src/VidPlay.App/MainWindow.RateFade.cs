@@ -148,7 +148,10 @@ public partial class MainWindow
         if (st != VLCState.Playing) return;
         long t = _mp.Time;
         if (_startFadeFrom < 0) { _startFadeFrom = t; return; }   // 처음 본 위치에서 한 번 더 움직이면
-        if (t <= _startFadeFrom) return;
+        // 실제로 흐르기 시작한 것만 '시작'으로 본다: 조금씩(1초 안) 앞으로 갈 때.
+        // 이어보기(키프레임에서 시작)는 처음에 0 → 58.7초처럼 위치가 '건너뛰는데', 그걸 시작으로 보면 소리가 나오기도 전에
+        // 페이드가 끝나 그 뒤의 소리 보정(버림 · 늘이기)이 그대로 들렸다. 건너뛰면 기준만 새로 잡는다.
+        if (t <= _startFadeFrom || t - _startFadeFrom > 1000) { _startFadeFrom = t; return; }
         // 소리가 아직 0 인 동안 libvlc 가 소리 시각을 보정했다면(소리 장치가 영상보다 늦게 시작 → 버리거나 빠르게 늘여 따라잡음)
         // 그 보정이 페이드 뒤까지 이어져 '잡음'으로 들린다 → 그 자리로 한 번 다시 이동해(소리 장치는 이미 켜져 있음) 처음부터 맞춘다.
         if (!_startResynced && Volatile.Read(ref _audioCorrections) > _correctionsAtStart)

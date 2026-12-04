@@ -90,5 +90,39 @@ public partial class MainWindow
         SeekThumb.Source = null;
         _sheets.Clear();
         _sheetOrder.Clear();
+        _ = PrefetchSheetsAsync(++_sheetGen);
+    }
+
+    private int _sheetGen;
+
+    /// <summary>
+    /// 미리보기 그림을 미리 받아 둔다 — 처음 막대에 올렸을 때 빈 칸 없이 바로 보이게.
+    /// 영상 시작을 방해하지 않도록 재생이 3초 넘게 흐른 뒤에, 한 장씩 사이를 두고 받는다 (한 장 수십 KB, 최대 MaxSheets 장).
+    /// 다른 영상으로 바뀌면(세대 번호가 바뀌면) 멈춘다.
+    /// </summary>
+    private async Task PrefetchSheetsAsync(int gen)
+    {
+        try
+        {
+            // 재생이 자리 잡을 때까지 기다린다 (최대 약 1분)
+            for (int i = 0; i < 60; i++)
+            {
+                await Task.Delay(1000);
+                if (gen != _sheetGen) return;
+                if (CurrentItem is { IsOnline: true } && CurrentYt?.Storyboard is { Images.Count: > 0 } && _mp.IsPlaying && _mp.Time >= 3000) break;
+            }
+            if (gen != _sheetGen || CurrentYt?.Storyboard is not { } sb) return;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            int n = 0;
+            foreach (var img in sb.Images.Take(MaxSheets))
+            {
+                if (gen != _sheetGen) return;
+                bool had = _sheets.ContainsKey(img.Url);
+                await Sheet(img.Url);
+                if (!had) { n++; await Task.Delay(150); }   // 한 번에 몰아 받지 않는다 (가볍게)
+            }
+            System.Diagnostics.Trace.WriteLine($"[seekthumb] prefetched {n}/{sb.Images.Count} sheets in {sw.ElapsedMilliseconds} ms");
+        }
+        catch (Exception ex) { System.Diagnostics.Trace.WriteLine($"[seekthumb] prefetch: {ex.Message}"); }
     }
 }

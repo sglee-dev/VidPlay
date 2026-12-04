@@ -137,6 +137,10 @@ public partial class BrowserWindow : Window
         {
             Directory.CreateDirectory(UserDataDir);
             var opts = new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled = true, Language = "ko-KR" };
+#if DEBUG
+            // 개발 빌드 진단용: 웹 엔진에 추가 인수 (예: --enable-logging --v=1 → 사용자 폴더의 chrome_debug.log)
+            if (Environment.GetEnvironmentVariable("VIDPLAY_WEBVIEW_ARGS") is { Length: > 0 } wargs) opts.AdditionalBrowserArguments = wargs;
+#endif
             _env = await CoreWebView2Environment.CreateAsync(null, UserDataDir, opts);
             Web.Environment = _env;
         }
@@ -461,16 +465,34 @@ public partial class BrowserWindow : Window
     /// <summary>브라우저 프로필에 uBlock Origin Lite 를 등록(버전이 바뀌었으면 다시 등록)하고 켜거나 끈다.</summary>
     private async Task<bool> RegisterUBlockAsync(bool enable)
     {
-        var folder = UBlockLite.CurrentFolder;
         var ver = UBlockLite.CurrentVersion;
-        if (_core == null || folder == null || ver == null) return false;
+        if (_core == null || ver == null) return false;
+        // 이 프로필 전용 사본(브라우저 데이터 폴더 안)에서 불러온다 — UBlockLite.EnsureProfileCopy 참고
+        var root = Path.Combine(UserDataDir, "ubol");
+        var key = ver + "|profile-copy";   // 예전(공용 폴더에서 등록)과 구별해, 업데이트 뒤 한 번 다시 등록하게
         var profile = _core.Profile;
-        var mine = (await profile.GetBrowserExtensionsAsync()).Where(IsUBlock).ToList();
-        if (mine.Count == 0 || _s.BrowserUBlockRegistered != ver)
+        var all = await profile.GetBrowserExtensionsAsync();
+        System.Diagnostics.Trace.WriteLine($"[browser] extensions in profile: {all.Count} " +
+            string.Join(" | ", all.Select(x => $"{x.Name} ({x.Id}) on={x.IsEnabled}")));
+        // 프로필에는 웹 엔진 기본 확장(Microsoft Clipboard · PDF Viewer)도 있으므로 uBlock 만 골라 다룬다
+        var mine = all.Where(IsUBlock).ToList();
+        if (mine.Count == 0 || _s.BrowserUBlockRegistered != key)
         {
             foreach (var x in mine) await x.RemoveAsync();
-            mine = new() { await profile.AddBrowserExtensionAsync(folder) };
-            _s.BrowserUBlockRegistered = ver;
+            var folder = await Task.Run(() => UBlockLite.EnsureProfileCopy(root));
+            if (folder == null) return false;
+            CoreWebView2BrowserExtension added;
+            try { added = await profile.AddBrowserExtensionAsync(folder); }
+            catch (System.Runtime.InteropServices.COMException ex)
+            {
+                // 사본이 망가졌으면(색인을 쓰다 끊김 등) 새로 복사해 한 번 더
+                System.Diagnostics.Trace.WriteLine($"[browser] uBlock add failed ({ex.HResult:X8}) — fresh copy and retry");
+                folder = await Task.Run(() => UBlockLite.EnsureProfileCopy(root, fresh: true));
+                if (folder == null) return false;
+                added = await profile.AddBrowserExtensionAsync(folder);
+            }
+            mine = new() { added };
+            _s.BrowserUBlockRegistered = key;
             _save();
             UBlockLite.RemoveOldVersions(ver);
         }
@@ -485,8 +507,11 @@ public partial class BrowserWindow : Window
         if (_s.BrowserUBlockRegistered.Length > 0) { _s.BrowserUBlockRegistered = ""; _save(); }
     }
 
+    /// <summary>uBlock Origin Lite 인지 (이름이 현지화 전 '__MSG_extName__' 로 올 수도 있어 기본 확장이 아닌 것도 본다).</summary>
     private static bool IsUBlock(CoreWebView2BrowserExtension x) =>
-        x.Name.Contains("uBlock", StringComparison.OrdinalIgnoreCase);
+        x.Name.Contains("uBlock", StringComparison.OrdinalIgnoreCase)
+        || (!x.Name.StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase) && x.Name.Contains("__MSG_", StringComparison.Ordinal));
+
 
     /// <summary>처음 열 때 한 번: uBlock Origin Lite 를 받을지 묻는다. 받기로 했으면 하루 한 번 새 버전 확인.</summary>
     private async Task AskUBlockOnceAsync()

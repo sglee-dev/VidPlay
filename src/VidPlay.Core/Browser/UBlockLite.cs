@@ -186,6 +186,48 @@ public static class UBlockLite
         RemoveOldVersions(rel.Version);
     }
 
+    /// <summary>
+    /// 브라우저 프로필 하나가 쓸 확장 사본을 profileRoot\&lt;버전&gt; 에 만든다 (이미 있으면 그대로, fresh 면 지우고 새로).
+    /// 웹 엔진은 확장을 불러올 때 그 폴더 안에 _metadata(규칙 색인)를 써 넣는다 — 폴더 하나를 여러 프로필(설치판 · 개발판)이
+    /// 같이 쓰면 한쪽이 지운 색인 때문에 다른 쪽이 불러오지 못한다(E_FAIL). 그래서 프로필마다 자기 사본을 쓴다.
+    /// 다른 버전의 사본은 지운다. 사본 폴더 경로를 돌려준다 (원본이 없으면 null).
+    /// </summary>
+    public static string? EnsureProfileCopy(string profileRoot, bool fresh = false)
+    {
+        var src = CurrentFolder; var ver = CurrentVersion;
+        if (src == null || ver == null) return null;
+        var dst = Path.Combine(profileRoot, ver);
+        if (fresh && Directory.Exists(dst)) Directory.Delete(dst, true);
+        if (!File.Exists(Path.Combine(dst, "manifest.json")))
+        {
+            var tmp = dst + ".tmp";
+            if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
+            CopyDir(src, tmp, skip: "_metadata");   // 원본의 색인은 가져오지 않는다 (엔진이 새로 만든다)
+            if (Directory.Exists(dst)) Directory.Delete(dst, true);
+            Directory.Move(tmp, dst);
+        }
+        try
+        {
+            foreach (var dir in Directory.EnumerateDirectories(profileRoot))
+                if (!string.Equals(Path.GetFileName(dir), ver, StringComparison.OrdinalIgnoreCase))
+                    try { Directory.Delete(dir, true); } catch { /* 사용 중이면 다음에 */ }
+        }
+        catch { }
+        return dst;
+    }
+
+    private static void CopyDir(string src, string dst, string skip)
+    {
+        Directory.CreateDirectory(dst);
+        foreach (var f in Directory.GetFiles(src)) File.Copy(f, Path.Combine(dst, Path.GetFileName(f)), overwrite: true);
+        foreach (var d in Directory.GetDirectories(src))
+        {
+            var name = Path.GetFileName(d);
+            if (string.Equals(name, skip, StringComparison.OrdinalIgnoreCase)) continue;
+            CopyDir(d, Path.Combine(dst, name), skip);
+        }
+    }
+
     /// <summary>지금 버전이 아닌 폴더를 지운다. 브라우저가 쓰고 있어 못 지우면 다음에 다시.</summary>
     public static void RemoveOldVersions(string keep)
     {

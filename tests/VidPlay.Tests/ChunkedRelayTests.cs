@@ -88,6 +88,64 @@ public class ChunkedRelayTests
         listener.Stop();
     }
 
+    /// <summary>원본이 첫 요청마다 status 로 실패하고 다음부터 정상으로 주는 가짜 서버. 받은 요청 수를 센다.</summary>
+    private static (HttpListener L, int Port, Func<int> Count) FlakyUpstream(byte[] data, int status, bool always)
+    {
+        var listener = new HttpListener();
+        int port = FreePort();
+        listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        listener.Start();
+        int n = 0;
+        _ = Task.Run(async () =>
+        {
+            while (listener.IsListening)
+            {
+                HttpListenerContext ctx;
+                try { ctx = await listener.GetContextAsync(); } catch { break; }
+                int k = Interlocked.Increment(ref n);
+                if (always || k == 1) { ctx.Response.StatusCode = status; ctx.Response.Close(); continue; }
+                ChunkedRelay.TryParseRange(ctx.Request.Headers["Range"], data.Length, out var s, out var e);
+                ctx.Response.StatusCode = 206;
+                ctx.Response.ContentLength64 = e - s + 1;
+                await ctx.Response.OutputStream.WriteAsync(data.AsMemory((int)s, (int)(e - s + 1)));
+                ctx.Response.Close();
+            }
+        });
+        return (listener, port, () => Volatile.Read(ref n));
+    }
+
+    /// <summary>잠깐의 오류(503)는 한 번 더 받아 보아 끊기지 않고 이어 준다.</summary>
+    [Fact]
+    public async Task Relay_RetriesTransientError_Once()
+    {
+        var data = new byte[1000];
+        new Random(2).NextBytes(data);
+        var (l, port, _) = FlakyUpstream(data, 503, always: false);
+        using var relay = new ChunkedRelay();
+        var url = relay.Register($"http://127.0.0.1:{port}/f?clen={data.Length}", null);
+        using var http = new HttpClient();
+        Assert.Equal(data, await http.GetByteArrayAsync(url));
+        Assert.Equal(0, relay.RefusedCount);
+        l.Stop();
+    }
+
+    /// <summary>거절(403)은 다시 해도 같으니 바로 포기하고 RefusedCount 로 앱에 알린다. Clear() 로 0.</summary>
+    [Fact]
+    public async Task Relay_CountsRefusal_WithoutRetry()
+    {
+        var data = new byte[1000];
+        var (l, port, count) = FlakyUpstream(data, 403, always: true);
+        using var relay = new ChunkedRelay();
+        var url = relay.Register($"http://127.0.0.1:{port}/f?clen={data.Length}", null);
+        using var http = new HttpClient();
+        await Assert.ThrowsAnyAsync<Exception>(() => http.GetByteArrayAsync(url));
+        Assert.Equal(1, relay.RefusedCount);
+        Assert.Equal(1, count());
+        relay.Clear();
+        Assert.Equal(0, relay.RefusedCount);
+        l.Stop();
+    }
+
     private static int FreePort()
     {
         var l = new TcpListener(IPAddress.Loopback, 0);

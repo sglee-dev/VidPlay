@@ -33,6 +33,11 @@ public sealed class PlayItem : INotifyPropertyChanged
     public DateTime ResolvedAt { get; set; }
     /// <summary>이 영상은 HLS 로 열리지 않았다 (따로 받는 방식으로 재생).</summary>
     public bool HlsFailed { get; set; }
+    /// <summary>유튜브가 이 영상의 '따로 받는' 주소를 거절했다(403) → HLS 가 있으면 화질 · 음성 선택과 상관없이 HLS 로.</summary>
+    public bool SeparateRefused { get; set; }
+    /// <summary>음성이 여러 개인 HLS 를 음성 하나로 고친 목록 파일과 그 기준(영상 ID|언어).</summary>
+    public string? OneAudioHls { get; set; }
+    public string? OneAudioKey { get; set; }
     public bool YtFresh => Yt != null && DateTime.UtcNow - ResolvedAt < TimeSpan.FromHours(4);
 
     public string Title

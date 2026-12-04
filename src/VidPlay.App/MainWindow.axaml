@@ -436,7 +436,7 @@
                 <Grid ColumnDefinitions="200,260">
                   <TextBlock Text="기본 화질" VerticalAlignment="Center"/>
                   <ComboBox Grid.Column="1" x:Name="YtQualityCombo" HorizontalAlignment="Stretch">
-                    <ComboBoxItem Content="최고 화질 (자동)"/>
+                    <ComboBoxItem Content="자동 (화면에 맞춘 최고 화질)"/>
                     <ComboBoxItem Content="2160p (4K)"/>
                     <ComboBoxItem Content="1440p"/>
                     <ComboBoxItem Content="1080p"/>

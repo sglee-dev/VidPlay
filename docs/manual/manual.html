@@ -91,7 +91,7 @@
     <div class="pills"><span>코덱 설치 없이 재생</span><span>유튜브 · 동영상 사이트 재생</span><span>미니 브라우저</span><span>길게 눌러 배속</span><span>자막 자동 표시</span></div>
   </div>
   <img class="shot" src="images/05-gear.png" alt="">
-  <div class="foot">버전 0.1.2 · 2026년 12월 · github.com/sglee-dev/VidPlay</div>
+  <div class="foot">버전 0.1.3 · 2026년 12월 · github.com/sglee-dev/VidPlay</div>
 </div>
 
 <!-- 목차 -->
@@ -117,7 +117,7 @@
 <section>
   <div class="chap"><span class="no">01</span><h2>설치하기</h2></div>
   <ol class="steps">
-    <li><b>내려받기</b> — <b>github.com/sglee-dev/VidPlay</b> 의 <b>Releases</b> 에서 <kbd>VidPlay-Setup-0.1.2.exe</kbd>(약 57MB)를 받습니다.</li>
+    <li><b>내려받기</b> — <b>github.com/sglee-dev/VidPlay</b> 의 <b>Releases</b> 에서 <kbd>VidPlay-Setup-0.1.3.exe</kbd>(약 57MB)를 받습니다.</li>
     <li><b>설치</b> — 받은 파일을 실행합니다. 관리자 권한이 필요 없고 내 사용자 폴더에 설치됩니다.</li>
     <li><b>연결 프로그램(선택)</b> — 설치 중 <b>'Open with' 에 추가</b>를 체크하면 탐색기에서 영상 파일을 오른쪽 클릭 → <b>연결 프로그램 → VidPlay</b> 로 열 수 있습니다. 기본 프로그램을 억지로 바꾸지는 않습니다.</li>
     <li><b>실행</b> — 시작 메뉴의 <b>VidPlay</b>. 처음 한 번은 코덱 목록을 만드느라 창이 뜨기까지 몇 초 걸립니다.</li>
@@ -150,7 +150,7 @@
 <!-- 3 유튜브 -->
 <section class="page">
   <div class="chap"><span class="no">03</span><h2>유튜브 · 동영상 사이트</h2></div>
-  <p>유튜브 영상을 기본으로 <b>최고 화질</b>과 <b>원래 음성</b>으로 재생합니다.</p>
+  <p>유튜브 영상을 기본으로 <b>모니터에 맞춘 최고 화질</b>과 <b>원래 음성</b>으로 재생합니다. 영상을 받는 방식을 영상마다 알맞게 골라(더빙 음성 · 자막이 여러 개인 영상 포함) 이어보기 · 이동할 때도 기다림이 짧습니다.</p>
   <ol class="steps">
     <li>브라우저에서 영상 주소를 복사하거나, 주소창 · 링크를 끌어옵니다.</li>
     <li>VidPlay 창에 놓거나 <kbd>Ctrl</kbd>+<kbd>V</kbd> 로 붙여 넣습니다. 지금 영상은 그대로 두고 플레이리스트 뒤에 넣으려면 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>.</li>
@@ -162,7 +162,7 @@
   <h3>재생 중에 바꿀 수 있는 것 (톱니바퀴 ⚙)</h3>
   <table>
     <tr><th>항목</th><th>설명</th></tr>
-    <tr><td>화질</td><td>자동(최고 화질, 4K 포함) 또는 원하는 해상도. PC 가 따라가지 못하면 자동으로 한 단계 낮춥니다</td></tr>
+    <tr><td>화질</td><td>자동(모니터에 맞춘 최고 화질: FHD 모니터는 1080p, QHD 는 1440p, 4K 모니터는 4K) 또는 원하는 해상도(4K 포함). PC 가 따라가지 못하면 자동으로 한 단계 낮춥니다</td></tr>
     <tr><td>오디오 트랙</td><td>원음 / 더빙 음성(영상에 더빙이 있을 때)</td></tr>
     <tr><td>자막</td><td>사용 안 함 · 영상 자막 · 자동 생성 자막</td></tr>
     <tr><td>자동 번역</td><td>원하는 언어로 번역한 자막. 유튜브가 막으면 원래 언어 자막을 대신 보여 줍니다</td></tr>
@@ -194,8 +194,8 @@
     <tr><th>왼쪽</th><th>오른쪽</th></tr>
     <tr><td>이전 · 재생/일시정지 · 다음 · 볼륨 · 시간</td><td>화질 표시 · 자막(CC) · 속도 · 톱니바퀴 · 화면 캡처 · 미니 · 극장 · 전체 화면</td></tr>
   </table>
-  <p><b>화질 표시</b> — 자막(CC) 버튼 왼쪽에 지금 재생 중인 영상의 화질이 <b>1080p</b> · <b>4K</b> 처럼 나옵니다. 유튜브를 자동 화질로 볼 때는 <b>AUTO</b>, 화질이 바뀌면 바로 다시 표시되고, 누르면 화질 메뉴가 열립니다.</p>
-  <p>창 제목 줄에는 버전(예: <b>Ver 0.1.2</b>)과 지금 보는 영상 제목이 나옵니다.</p>
+  <p><b>화질 표시</b> — 자막(CC) 버튼 왼쪽에 지금 재생 중인 영상의 화질이 <b>1080p</b> · <b>4K</b> 처럼 나옵니다(세로 영상에서도 보임). 유튜브를 자동 화질로 볼 때는 <b>AUTO</b>, 화질이 바뀌면 바로 다시 표시되고, 누르면 화질 메뉴가 열립니다.</p>
+  <p>창 제목 줄에는 버전(예: <b>Ver 0.1.3</b>)과 지금 보는 영상 제목이 나옵니다.</p>
   <p>창이 좁으면 덜 쓰는 버튼은 자동으로 숨고, 같은 기능은 단축키나 톱니바퀴 메뉴로 쓸 수 있습니다.</p>
 </section>
 
@@ -319,7 +319,7 @@
     <dt>최근에 본 영상 목록이 남지 않아요.</dt>
     <dd>기본값이 '저장 안 함'입니다. 설정 › 재생 › 최근 재생 기록 저장을 켜세요.</dd>
   </dl>
-  <div class="end">VidPlay 0.1.2 · MIT License · LibVLC(LGPL) 사용 · 문의와 소스: github.com/sglee-dev/VidPlay</div>
+  <div class="end">VidPlay 0.1.3 · MIT License · LibVLC(LGPL) 사용 · 문의와 소스: github.com/sglee-dev/VidPlay</div>
 </section>
 
 </body>

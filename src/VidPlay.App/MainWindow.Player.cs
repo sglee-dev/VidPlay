@@ -336,6 +336,7 @@ public partial class MainWindow
         _lastVlcTime = -1;
         _subDelayMs = 0;
         _lastEmbeddedSpu = -1;
+        CancelOnlineSeek();
         _pendingSeekMs = -1;
         if (allowResume && _settings.ResumePlayback && _settings.ResumePositions.TryGetValue(item.Path, out var ms) && ms > 5000)
             _pendingSeekMs = ms;
@@ -620,6 +621,7 @@ public partial class MainWindow
     /// <summary>libvlc 시간을 기준으로 마지막 갱신 이후 흐른 시간을 더해 부드러운 현재 시각을 구한다.</summary>
     private long CurrentTime()
     {
+        if (_seekTimer?.IsEnabled == true && OnlineSeekShown() is >= 0 and var shown) return shown;   // 온라인 이동을 걸어 둔 중
         long t = _mp.Time;
         if (t != _lastVlcTime) { _lastVlcTime = t; _sinceTime.Restart(); return t; }
         if (!_mp.IsPlaying) return t;
@@ -659,6 +661,7 @@ public partial class MainWindow
         long t = CurrentTime();
         SkipSponsorIfNeeded(t);   // 영상 속 광고 · 홍보 구간이면 건너뜀
         CheckAudioDrops();        // 소리가 계속 버려지면 다시 맞춤
+        CheckRelayRefusal();      // 재생 중 유튜브가 데이터를 거절하면 HLS · 새 주소로
         CheckArrowReleased();
         if (!Seek.IsScrubbing)
         {
@@ -720,15 +723,90 @@ public partial class MainWindow
         long len = _mp.Length;
         if (len > 0) ms = Math.Clamp(ms, 0, Math.Max(0, len - 500));
         if (_ended) { _pendingSeekMs = ms; PlayIndex(_index, allowResume: false); _pendingSeekMs = ms; return; }
+        if (CurrentItem?.IsOnline == true) { QueueOnlineSeek(Math.Max(0, ms)); return; }
         _mp.Time = Math.Max(0, ms);
         _lastVlcTime = -1;
+    }
+
+    // ---------- 온라인 영상 이동 (연달아 누른 이동을 하나로) ----------
+    // libvlc 의 HLS(유튜브 기본 재생 방식)는 앞 이동이 끝나기 전에 다시 이동하면 'not seekable' 로 거절하고
+    // 원래 자리로 돌아가 버린다(→ 키를 여러 번 누르면 버퍼링만 보이고 제자리). 그래서 온라인 영상은
+    // 잠깐(0.3초) 모았다가 마지막 위치로 한 번만 보내고, 앞 이동이 자리 잡을 때까지 다음 이동을 기다리게 한다.
+    // 그래도 원래 자리로 돌아가면 한 번 더 보낸다.
+    private long _seekTarget = -1, _seekSent = -1, _seekFrom;
+    private DateTime _seekQueuedAt, _seekSentAt;
+    private bool _seekRetried;
+    private DispatcherTimer? _seekTimer;
+
+    /// <summary>이동을 걸어 둔 동안 화면에 보일 시각(걸어 둔 목표 또는 막 보낸 목표). 없으면 -1.</summary>
+    private long OnlineSeekShown() =>
+        _seekTarget >= 0 ? _seekTarget : _seekSent >= 0 && DateTime.UtcNow - _seekSentAt < TimeSpan.FromSeconds(1.5) ? _seekSent : -1;
+
+    private void QueueOnlineSeek(long ms)
+    {
+        _seekTarget = ms;
+        _seekQueuedAt = DateTime.UtcNow;
+        _seekTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Normal, (_, _) => PumpOnlineSeek());
+        _seekTimer.Start();
+        _lastVlcTime = -1;
+    }
+
+    private void CancelOnlineSeek()
+    {
+        _seekTarget = _seekSent = -1;
+        _seekTimer?.Stop();
+    }
+
+    private void PumpOnlineSeek()
+    {
+        var now = DateTime.UtcNow;
+        if (!_hasMedia || CurrentItem?.IsOnline != true) { CancelOnlineSeek(); return; }
+        long t = _mp.Time;
+        // libvlc 는 이동을 받자마자 시각을 목표로 바꿔 보이므로(실제로 갔는지와 상관없이),
+        // 목표를 지나 흐르기 시작해야 '자리 잡음', 목표에서 멀리 떨어진 곳에서 흐르면 '거절당해 돌아감'.
+        // HLS 는 조각(약 7초) 경계에 자리 잡으므로 목표보다 몇 초 앞일 수 있다. 원래 자리(+흐른 시간)에 더 가까우면 '돌아감'.
+        bool paused = _mp.State == VLCState.Paused;
+        long oldPos = _seekFrom + (long)(now - _seekSentAt).TotalMilliseconds;
+        bool nearOld = Math.Abs(t - oldPos) < Math.Abs(t - _seekSent);
+        bool landed = _seekSent >= 0 && now - _seekSentAt > TimeSpan.FromMilliseconds(500) && t != _seekSent && !nearOld
+                      && t >= _seekSent - 10000 && t <= _seekSent + 15000
+                      || _seekSent >= 0 && paused && now - _seekSentAt > TimeSpan.FromSeconds(1.5);
+        bool bounced = _seekSent >= 0 && !landed && now - _seekSentAt > TimeSpan.FromSeconds(1) && t != _seekSent && nearOld;
+        if (_seekTarget >= 0)
+        {
+            if (now - _seekQueuedAt < TimeSpan.FromMilliseconds(300)) return;   // 아직 연달아 누르는 중
+            if (_seekSent >= 0 && !landed && !bounced && now - _seekSentAt < TimeSpan.FromSeconds(4)) return;   // 앞 이동이 자리 잡는 중
+            Send(_seekTarget);
+            _seekTarget = -1;
+            return;
+        }
+        if (_seekSent < 0 || landed) { _seekSent = -1; _seekTimer?.Stop(); return; }
+        if (bounced && !_seekRetried)
+        {
+            Trace.WriteLine($"[seek] bounced to {t}, resend {_seekSent}");
+            Send(_seekSent);
+            _seekRetried = true;   // 다시 보내기는 한 번만
+            return;
+        }
+        if (now - _seekSentAt > TimeSpan.FromSeconds(10)) { _seekSent = -1; _seekTimer?.Stop(); }
+
+        void Send(long ms)
+        {
+            _seekRetried = false;
+            _seekFrom = _mp.Time == _seekSent && _seekSent >= 0 ? _seekFrom : _mp.Time;   // 이동 전 실제 자리
+            _seekSent = ms;
+            _seekSentAt = now;
+            _mp.Time = ms;
+            _lastVlcTime = -1;
+        }
     }
 
     private void SeekBy(long deltaMs)
     {
         if (!_hasMedia) return;
         // 키보드(←/→, J/L)로 이동할 때는 재생하던 그대로 위치만 옮기고, 이동한 시간만 잠깐 작게 보인다 (재생 정보는 안 띄움).
-        SeekTo(_mp.Time + deltaMs);
+        long from = CurrentItem?.IsOnline == true && OnlineSeekShown() is >= 0 and var shown ? shown : _mp.Time;
+        SeekTo(from + deltaMs);
         ShowToast(deltaMs < 0 ? "rewind-fill" : "fast-forward-fill", $"{Math.Abs(deltaMs) / 1000}초", small: true);
     }
 
@@ -1068,8 +1146,8 @@ public partial class MainWindow
                 tip = $"영상 크기: {w}×{h}";
             }
         }
-        // 아주 좁은 화면(세로 영상 미니 등)에서는 막대가 넘치지 않게 숨긴다
-        QualityButton.IsVisible = text != null && !(Overlay.Bounds.Width is > 0 and < 440);
+        // 세로 영상은 영상 영역이 좁지만(440 미만) 화질 표는 작아(약 30) 넘치지 않으므로 늘 보인다 (미니 플레이어만 빼고 — 위에서 text = null)
+        QualityButton.IsVisible = text != null;
         // 바뀐 것이 있을 때만 다시 그린다 (매 틱마다 같은 값을 넣지 않게)
         if (text != _qualityShown) { _qualityShown = text; QualityText.Text = text ?? ""; }
         if (tip != _qualityTip) { _qualityTip = tip; ToolTip.SetTip(QualityButton, tip); }

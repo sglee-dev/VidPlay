@@ -58,6 +58,7 @@ public sealed class ChunkedRelay : IDisposable
     public void Clear()
     {
         _sources.Clear();
+        Interlocked.Exchange(ref _refused, 0);
         _blocks.Clear();
         lock (_lruLock) { _lru.Clear(); _cachedBytes = 0; }
     }
@@ -169,6 +170,10 @@ public sealed class ChunkedRelay : IDisposable
     private readonly object _lruLock = new();
     private long _cachedBytes;
 
+    private int _refused;
+    /// <summary>위쪽(유튜브)이 블록 요청을 거절한(401 · 403 · 410) 횟수. Clear() 로 0.</summary>
+    public int RefusedCount => Volatile.Read(ref _refused);
+
     /// <summary>캐시에 들어 있는 바이트 수 (시험용).</summary>
     public long CachedBytes => Interlocked.Read(ref _cachedBytes);
 
@@ -201,7 +206,22 @@ public sealed class ChunkedRelay : IDisposable
         return data;
     }
 
+    /// <summary>
+    /// 블록 하나를 받는다. 잠깐의 오류(시간 초과 · 5xx · 덜 받음)는 한 번 더 받아 본다.
+    /// 그대로 실패하면 libvlc 쪽 연결이 끊겨 탐색이 실패하고 화면이 멈추기 때문이다. 거절(403 등)은 다시 해도 같으니 바로 포기.
+    /// </summary>
     private async Task<byte[]?> FetchBlock(Source src, long idx, long total)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            int before = RefusedCount;
+            var data = await FetchBlockOnce(src, idx, total);
+            if (data != null || attempt >= 1 || _cts.IsCancellationRequested || RefusedCount != before) return data;
+            try { await Task.Delay(400, _cts.Token); } catch (OperationCanceledException) { return null; }
+        }
+    }
+
+    private async Task<byte[]?> FetchBlockOnce(Source src, long idx, long total)
     {
         long from = idx * ChunkSize, to = Math.Min(from + ChunkSize, total) - 1;
         if (from > to) return null;
@@ -211,7 +231,14 @@ public sealed class ChunkedRelay : IDisposable
             req.Headers.Range = new RangeHeaderValue(from, to);
             if (!string.IsNullOrEmpty(src.UserAgent)) req.Headers.TryAddWithoutValidation("User-Agent", src.UserAgent);
             using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseContentRead, _cts.Token);
-            if (!resp.IsSuccessStatusCode) { System.Diagnostics.Trace.WriteLine($"[relay] block {idx} HTTP {(int)resp.StatusCode}"); return null; }
+            if (!resp.IsSuccessStatusCode)
+            {
+                System.Diagnostics.Trace.WriteLine($"[relay] block {idx} HTTP {(int)resp.StatusCode}");
+                // 401 · 403 · 410: 이 주소로는 더 받을 수 없다(만료 · 거절). 화질을 낮춰도 소용없으니 앱이 주소를 새로 받게 알린다.
+                if (resp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized or HttpStatusCode.Gone)
+                    Interlocked.Increment(ref _refused);
+                return null;
+            }
             var bytes = await resp.Content.ReadAsByteArrayAsync(_cts.Token);
             if (bytes.Length != to - from + 1) { System.Diagnostics.Trace.WriteLine($"[relay] block {idx} short {bytes.Length}/{to - from + 1}"); return null; }
             return bytes;

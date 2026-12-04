@@ -230,6 +230,7 @@ public partial class MainWindow
                 var yt = await Task.Run(() => YtDlp.ResolveAsync(VideoSites.PlayUrl(item.Path), cts.Token));
                 item.Yt = yt;
                 item.ResolvedAt = DateTime.UtcNow;
+                item.OneAudioKey = null;   // 새 주소 → 음성 하나짜리 목록도 새로
             }
             catch (OperationCanceledException) { return; }
             catch (Exception ex)
@@ -274,40 +275,140 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// '자동'은 항상 가장 높은 화질(4K 포함). 중계기가 미리 받아 두므로 4K 도 끊기지 않는다.
+    /// '자동'은 모니터에 맞춘 가장 높은 화질(AutoCap). 사용자가 고르면 4K 도 그대로.
     /// PC 가 따라가지 못해 8초 동안 재생이 안 되면 WatchStart 가 한 단계씩 낮춘다.
     /// </summary>
-    private const int AutoMaxHeight = 0;   // 0 = 제한 없음 (최고 화질)
-    private static int AutoHeight(int chosen) => chosen <= 0 ? AutoMaxHeight : chosen;
+    private int AutoHeight(int chosen) => chosen <= 0 ? AutoCap() : chosen;
+
+    /// <summary>
+    /// '자동' 화질의 상한 = 이 모니터가 실제로 보여 줄 수 있는 화질(짧은 변 픽셀 기준: FHD 1080p · QHD 1440p · 4K 2160p).
+    /// 시험 결과 HLS 시작까지 1080p 약 3.5초 · 1440p 약 6.5초 · 4K 약 15초 → FHD 모니터에서 4K 는 더 선명하지도 않으면서 버퍼링만 길었다.
+    /// 사용자가 화질을 직접 고르면(4K 포함) 그대로 따른다.
+    /// </summary>
+    private int AutoCap()
+    {
+        int shortSide = 1080;
+        try
+        {
+            var s = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+            if (s != null) shortSide = Math.Min(s.Bounds.Width, s.Bounds.Height);
+        }
+        catch { }
+        foreach (var q in new[] { 2160, 1440, 1080 })
+            if (shortSide >= q * 0.95) return q;
+        return 1080;
+    }
 
     private DispatcherTimer? _ytWatch;
 
     /// <summary>
-    /// 재생을 시작했는데 8초 동안 시간이 한 번도 안 흐르면(검은 화면) 한 단계 낮은 화질로 바꿔 이어서 재생한다.
+    /// 재생을 시작했는데 시간이 흐르지 않으면(검은 화면 · 버퍼링) 원인에 맞게 고친다.
+    /// - 유튜브가 '따로 받는' 주소를 거절(403)했으면 → 곧바로(1초 단위로 확인) HLS 로 바꾸거나 주소를 새로 받는다.
+    ///   거절은 화질을 낮춰도 그대로라 예전처럼 144p 까지 내려가며 버퍼링만 길어지지 않게 한다.
+    /// - 거절 없이 8초 동안 안 흐르면(PC · 인터넷이 따라가지 못함) → 한 단계 낮은 화질로.
     /// </summary>
     private void WatchStart(YtVideo v, YtChoice c, long seekMs)
     {
         _ytWatch?.Stop();
         var item = CurrentItem;
         long startAt = Math.Max(0, seekMs);
-        _ytWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
-        _ytWatch.Tick += (_, _) =>
+        int refusedAtStart = _relay?.RefusedCount ?? 0;
+        var startedAt = DateTime.UtcNow;
+        var timer = _ytWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) =>
         {
-            _ytWatch?.Stop();
-            if (CurrentItem != item || _ytChoice != c || _ended) return;
-            if (_mp.State == VLCState.Paused) return;   // 사용자가 멈춘 것
-            if (_mp.Time > startAt + 300) return;        // 잘 흐르고 있음
+            if (CurrentItem != item || _ytChoice != c || _ended || _mp.State == VLCState.Paused   // 다른 영상 · 사용자가 멈춤
+                || _mp.Time > startAt + 300)                                                     // 잘 흐르고 있음
+            { timer.Stop(); return; }
+            bool refused = (_relay?.RefusedCount ?? 0) > refusedAtStart;
+            if (!refused && DateTime.UtcNow - startedAt < TimeSpan.FromSeconds(8)) return;
+            timer.Stop();
+            if (refused && item != null) { RecoverFromRefusal(item, v); return; }
             var lower = YtPick.Qualities(v).FirstOrDefault(q => q.Height < c.Video.QualityHeight);
             if (lower == null) return;
             ShowToast("gear", $"재생이 원활하지 않아 {lower.Label} 로 낮춥니다");
             _ytMaxHeight = lower.Height;
             SwitchYtStream(new YtChoice(lower.Format, c.Audio));
         };
-        _ytWatch.Start();
+        timer.Start();
     }
 
-    private void StartStream(YtVideo v, YtChoice c, long seekMs, bool quietSeek)
+    private int _refusedHandled;
+
+    /// <summary>
+    /// 재생 도중(탐색 뒤 등) 중계기가 거절을 받았고 화면이 멈춰 있으면 RecoverFromRefusal.
+    /// 시작 직후는 WatchStart 가 맡는다.
+    /// </summary>
+    private void CheckRelayRefusal()
     {
+        if (_relay == null || _ytWatch?.IsEnabled == true || _lastStartHls) return;
+        int n = _relay.RefusedCount;
+        if (n < _refusedHandled) _refusedHandled = 0;   // Clear() 로 0 이 됨
+        if (n == _refusedHandled) return;
+        if (CurrentItem is not { IsOnline: true, Yt: { } v } item || _ended || _mp.State == VLCState.Paused) { _refusedHandled = n; return; }
+        if (_mp.State != VLCState.Buffering && _mp.State != VLCState.Opening && !BufferBox.IsVisible) return;   // 아직 받아 둔 것으로 잘 흐르는 중
+        _refusedHandled = n;
+        _lastStartSeekMs = Math.Max(0, CurrentTime());
+        RecoverFromRefusal(item, v);
+    }
+
+    /// <summary>
+    /// 유튜브가 영상 · 소리를 따로 받는 주소를 거절했다(403). 이 영상은 HLS 가 있으면 HLS 로(화질 · 음성 선택보다 끊김 없는 재생이 먼저),
+    /// 없으면 주소를 한 번 새로 받는다. 그래도 안 되면 알린다.
+    /// </summary>
+    private void RecoverFromRefusal(PlayItem item, YtVideo v)
+    {
+        long at = Math.Max(0, _lastStartSeekMs);
+        if (!item.SeparateRefused && !item.HlsFailed && !string.IsNullOrEmpty(v.HlsManifest))
+        {
+            item.SeparateRefused = true;
+            Trace.WriteLine($"[yt] separate streams refused (403) -> HLS at {at}");
+            var c = YtPick.Choose(v, AutoHeight(_ytMaxHeight), _settings.YouTubePreferH264, _ytAudioLang);
+            if (c != null) { StartStream(v, c, at, quietSeek: true); return; }
+        }
+        if (!_ytRetried)
+        {
+            Trace.WriteLine($"[yt] separate streams refused (403) -> resolve again at {at}");
+            _ytRetried = true;
+            item.Yt = null;
+            PlayYouTube(item, at);
+            return;
+        }
+        Trace.WriteLine("[yt] separate streams refused again -> give up");
+        BufferBox.IsVisible = false;
+        ShowToast("x", "유튜브가 지금 영상 데이터를 보내 주지 않습니다. 조금 뒤 다시 해 보세요");
+    }
+
+    /// <summary>HLS 에 들어 있는 음성 언어들 (yt-dlp 형식 목록 기준).</summary>
+    private static List<string> HlsAudioLangs(YtVideo v) =>
+        v.Formats.Where(f => f.IsHls && !f.HasVideo && !string.IsNullOrEmpty(f.Language)).Select(f => f.Language!)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>
+    /// 유튜브 HLS 목록을 받아 HlsOneAudio.Clean 으로 고친 목록 파일을 만든다(음성 하나 · 자막 트랙 없음 · 같은 해상도는 H.264). 실패하면 null.
+    /// </summary>
+    private static async Task<string?> MakeOneAudioHlsAsync(YtVideo v, string? lang)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            if (!string.IsNullOrEmpty(v.UserAgent)) http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", v.UserAgent);
+            var master = await http.GetStringAsync(v.HlsManifest);
+            var one = HlsOneAudio.Clean(master, lang, v.HlsManifest!);
+            var dir = Path.Combine(Path.GetTempPath(), "VidPlay");
+            Directory.CreateDirectory(dir);
+            foreach (var old in Directory.EnumerateFiles(dir, "hls-*.m3u8"))
+                try { if (File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddHours(-6)) File.Delete(old); } catch { }
+            var path = Path.Combine(dir, $"hls-{Guid.NewGuid():N}.m3u8");
+            await File.WriteAllTextAsync(path, one);
+            return path;
+        }
+        catch (Exception ex) { Trace.WriteLine($"[yt] one-audio HLS failed: {ex.Message}"); return null; }
+    }
+
+    private async void StartStream(YtVideo v, YtChoice c, long seekMs, bool quietSeek)
+    {
+        CancelOnlineSeek();   // 새 스트림은 seekMs 에서 시작
         _ytChoice = c;
         WatchStart(v, c, seekMs);
         _pendingSeekMs = seekMs;
@@ -316,6 +417,23 @@ public partial class MainWindow
         BufferBox.IsVisible = true;
         BufferText.Text = "버퍼링 중…";
         var item = CurrentItem;
+
+        // 유튜브 HLS 는 libvlc 가 끊김 없이 열도록 고친 목록 파일을 먼저 만든다 (영상 · 음성마다 한 번):
+        // 자막 트랙 빼기(있으면 바로 끝남) · 음성 하나만(더빙 여러 개) · 같은 해상도는 H.264 만(VP9 고비트레이트는 시작이 느림)
+        string? oneAudio = null;
+        if (item is { IsYouTube: true } && UseHls(v))
+        {
+            string key = v.Id + "|" + (_ytAudioLang ?? "");
+            if (item.OneAudioKey == key && File.Exists(item.OneAudioHls)) oneAudio = item.OneAudioHls;
+            else
+            {
+                oneAudio = await MakeOneAudioHlsAsync(v, _ytAudioLang);
+                if (CurrentItem != item || _ytChoice != c) return;
+                if (oneAudio == null) item.HlsFailed = true;   // 못 만들면 예전처럼 따로 받는 방식으로
+                else { item.OneAudioHls = oneAudio; item.OneAudioKey = key; }
+            }
+        }
+
         WhenVideoReady(() =>
         {
             if (CurrentItem != item || _ytChoice != c) return;
@@ -332,9 +450,9 @@ public partial class MainWindow
             {
                 // HLS: 영상 · 소리가 한 묶음(짧은 조각)으로 온다 → libvlc 가 영상 · 소리를 스스로 맞추고 속도 제한도 없다.
                 // 화질은 '가장 높은 것'을 고르게 하고, 사용자가 화질을 정했으면 그 높이까지만.
-                src = new Uri(v.HlsManifest!);
+                src = oneAudio != null ? new Uri(oneAudio) : new Uri(v.HlsManifest!);
                 opts.Add(":adaptive-logic=highest");
-                int maxH = _ytMaxHeight > 0 ? HlsHeightLimit(v, _ytMaxHeight) : 0;
+                int maxH = HlsHeightLimit(v, AutoHeight(_ytMaxHeight));
                 if (maxH > 0) opts.Add(":adaptive-maxheight=" + maxH);
             }
             else
@@ -348,7 +466,7 @@ public partial class MainWindow
             }
             _lastStartHls = UseHls(v); _streamStartedAt = DateTime.UtcNow;
             UpdateQualityBadge();
-            Trace.WriteLine($"[yt] play {(UseHls(v) ? "HLS" : "separate")} maxH={_ytMaxHeight} audio={_ytAudioLang} opts={string.Join(" ", opts.Where(o => !o.Contains("http")))}");
+            Trace.WriteLine($"[yt] play {(UseHls(v) ? oneAudio != null ? "HLS(clean)" : "HLS" : "separate")} maxH={_ytMaxHeight} audio={_ytAudioLang} opts={string.Join(" ", opts.Where(o => !o.Contains("http")))}");
             using (var media = new Media(_libVLC, src, opts.ToArray()))
                 _mp.Play(media);
             if (Math.Abs(_rate - 1f) > 0.001f) _mp.SetRate(_rate);
@@ -363,10 +481,11 @@ public partial class MainWindow
     {
         if (string.IsNullOrEmpty(v.HlsManifest)) return false;
         if (CurrentItem?.HlsFailed == true) return false;   // 이 영상은 HLS 로 열리지 않았다
-        if (!string.IsNullOrEmpty(_ytAudioLang)) return false;
-        // 더빙 음성이 여러 개인 HLS 는 libvlc 3 이 열지 못하고 바로 끝난다 → 따로 받는 방식으로
-        if (v.Formats.Where(f => f.IsHls && !f.HasVideo && !string.IsNullOrEmpty(f.Language)).Select(f => f.Language).Distinct().Count() > 1)
+        if (CurrentItem?.SeparateRefused == true) return true;   // 따로 받기가 거절됨 → 화질 · 음성 선택과 상관없이 HLS
+        // 더빙 음성을 골랐는데 HLS 에 그 언어가 없으면 따로 받는 방식으로
+        if (!string.IsNullOrEmpty(_ytAudioLang) && !HlsAudioLangs(v).Any(l => Languages.Same(l, _ytAudioLang)))
             return false;
+        // 더빙 음성이 여러 개인 HLS 는 libvlc 3 이 그대로는 열지 못하지만, 음성 하나짜리 목록으로 고쳐 연다(StartStream)
         if (_ytMaxHeight > 0 && !v.Formats.Any(f => f.IsHls && f.HasVideo && f.QualityHeight == _ytMaxHeight))
             return false;
         return true;
@@ -375,8 +494,9 @@ public partial class MainWindow
     /// <summary>
     /// 화질 이름(짧은 변, 예: 1080p)을 HLS '최대 높이' 값으로 바꾼다. 세로 영상은 높이가 긴 변(1920)이다.
     /// </summary>
+    /// 그 화질 이하인 HLS 중 가장 큰 높이를 쓴다 — 세로 720p(720x1280)에 '1080' 을 그대로 주면 1280 이 걸려 480p 로 내려가기 때문.
     private static int HlsHeightLimit(YtVideo v, int qualityHeight) =>
-        v.Formats.Where(f => f.IsHls && f.HasVideo && f.QualityHeight == qualityHeight).Select(f => f.Height).DefaultIfEmpty(qualityHeight).Max();
+        v.Formats.Where(f => f.IsHls && f.HasVideo && f.QualityHeight <= qualityHeight).Select(f => f.Height).DefaultIfEmpty(qualityHeight).Max();
 
     private bool _lastStartHls;
     private DateTime _streamStartedAt;
@@ -547,7 +667,7 @@ public partial class MainWindow
         var v = CurrentYt;
         if (v == null) return;
         var best = YtPick.PickVideo(v, AutoHeight(0), _settings.YouTubePreferH264);
-        GearContent.Children.Add(Row("", "자동 (최고 화질" + (best != null ? $" · {best.QualityHeight}p" : "") + ")", null, () =>
+        GearContent.Children.Add(Row("", "자동 (화면에 맞춘 최고 화질" + (best != null ? $" · {best.QualityHeight}p" : "") + ")", null, () =>
         {
             _ytMaxHeight = 0;
             ApplyYtQuality();

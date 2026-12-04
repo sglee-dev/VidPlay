@@ -250,7 +250,13 @@ public partial class MainWindow
         UpdateChrome();
     }
 
-    private static void UI(Action a) => Dispatcher.UIThread.Post(a);
+    /// <summary>
+    /// 끄는 중(재생 엔진 정리 시작 뒤)이면 true. libvlc 이벤트는 다른 스레드에서 와서 UI 작업으로 미뤄지는데,
+    /// 엔진을 해제한 뒤에 그 작업이 _mp 를 건드리면 해제된 메모리를 읽어 프로그램이 통째로 죽는다(AccessViolation).
+    /// </summary>
+    private static volatile bool s_playerClosed;
+
+    private static void UI(Action a) => Dispatcher.UIThread.Post(() => { if (!s_playerClosed) a(); });
 
     // ======================================================================
     // 열기 · 대기열
@@ -630,6 +636,7 @@ public partial class MainWindow
 
     private void UpdatePlayIcon()
     {
+        if (s_playerClosed) return;
         bool playing = _mp.IsPlaying;
         PlayIcon.Kind = _ended ? "arrow-counter-clockwise" : playing ? "pause-fill" : "play-fill";
         ToolTip.SetTip(PlayButton, _ended ? "다시 보기" : playing ? "일시정지 (K)" : "재생 (K)");
@@ -775,12 +782,16 @@ public partial class MainWindow
         _settings.Save();
         _saveTimer?.Stop();
         _tick.Stop();
+        s_playerClosed = true;   // 이제부터 libvlc 이벤트로 미뤄 둔 UI 작업은 실행하지 않는다 (해제된 엔진을 건드려 죽던 문제)
         ExitLog("saved");
-        var mp = _mp; var lib = _libVLC;
-        // libvlc 정리는 UI 스레드를 막을 수 있어 백그라운드에서 한다.
+        var mp = _mp;
+        // libvlc 는 멈추기만 하고 해제(Dispose)하지 않는다. 해제하면, 끄는 동안 아직 남아 있는 타이머 · 미뤄 둔 작업 ·
+        // 유튜브 받기 뒤 이어지는 작업이 _mp 를 건드릴 때 해제된 메모리를 읽어 프로그램이 통째로 죽는다(AccessViolation,
+        // 2026-12-04 UpdatePlayIcon 에서 실제로 남). 프로세스가 끝나면 윈도우가 메모리 · 스레드를 모두 거둔다.
+        // 멈추기는 UI 스레드를 막을 수 있어 백그라운드에서 한다.
         bool done = Task.Run(() =>
         {
-            try { mp.Stop(); ExitLog("vlc stopped"); mp.Dispose(); ExitLog("mp disposed"); lib.Dispose(); ExitLog("lib disposed"); } catch (Exception ex) { ExitLog("vlc error " + ex.Message); }
+            try { mp.Stop(); ExitLog("vlc stopped"); } catch (Exception ex) { ExitLog("vlc error " + ex.Message); }
         }).Wait(1500);
         ExitLog($"vlc cleanup finished={done}");
         _relay?.Dispose();
@@ -1048,6 +1059,7 @@ public partial class MainWindow
         _holdTimer.Stop();
         if (!_holdActive) return;
         _holdActive = false;
+        if (s_playerClosed) return;   // 창을 닫으며 마우스 잡기가 풀린 경우: 엔진을 정리하는 중이라 속도를 되돌리지 않는다
         if (!_keyHoldActive) ChangeRate(_rate);
         HoldPill.IsVisible = false;
     }

@@ -6,7 +6,7 @@
       - 정식 빌드: 지금 커밋에 v0.1.1 태그가 있으면 0.1.1  (태그 push 로 GitHub Actions 가 만드는 릴리스)
       번호는 아래 VidPlayVersion 타깃이 빌드할 때 붙인다.
     -->
-    <VersionPrefix>0.1.3</VersionPrefix>
+    <VersionPrefix>0.1.4</VersionPrefix>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

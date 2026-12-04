@@ -118,9 +118,24 @@ public sealed class AppSettings
     public bool AutoCheckUpdates { get; set; } = true;
     public string SkippedVersion { get; set; } = "";
 
+    /// <summary>
+    /// 개발 빌드(Debug 이거나 버전에 -dev 가 붙은 것)는 설치본과 설정을 나눠 쓴다 — 개발 중 시험이 설치본 설정을 바꾸지 않게.
+    /// 설정 · 기록(trace.log · error.log)은 %APPDATA%\VidPlay-Dev, 미니 브라우저 프로필은 %LOCALAPPDATA%\VidPlay-Dev.
+    /// </summary>
+    public static bool IsDevBuild =>
+#if DEBUG
+        true;
+#else
+        AppVersion.IsDev;
+#endif
+    public static string FolderName => IsDevBuild ? "VidPlay-Dev" : "VidPlay";
     public static string Dir => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VidPlay");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), FolderName);
+    public static string LocalDir => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), FolderName);
     public static string FilePath => Path.Combine(Dir, "settings.json");
+    private static string InstalledFilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VidPlay", "settings.json");
 
     public string EffectiveScreenshotFolder =>
         string.IsNullOrWhiteSpace(ScreenshotFolder)
@@ -131,6 +146,11 @@ public sealed class AppSettings
     {
         try
         {
+            // 개발 빌드를 처음 켤 때: 설치본 설정을 한 번 복사해 와 같은 설정으로 시작한다 (그 뒤로는 따로)
+            if (IsDevBuild && !File.Exists(FilePath) && File.Exists(InstalledFilePath))
+            {
+                try { Directory.CreateDirectory(Dir); File.Copy(InstalledFilePath, FilePath); } catch { }
+            }
             if (File.Exists(FilePath))
             {
                 var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new();

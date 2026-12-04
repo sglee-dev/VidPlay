@@ -46,7 +46,7 @@ public partial class BrowserWindow : Window
         // 개발 빌드 시험용: 실제 브라우저 기록(로그인 · 쿠키)을 건드리지 않고 다른 폴더로 시험한다
         Environment.GetEnvironmentVariable("VIDPLAY_BROWSER_DIR") is { Length: > 0 } testDir ? testDir :
 #endif
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VidPlay", "browser");
+        Path.Combine(AppSettings.LocalDir, "browser");   // 개발 빌드는 VidPlay-Dev (설치본 브라우저 기록과 따로)
 
     public BrowserWindow() : this(new AppSettings(), () => { }) { }   // 디자이너용
 

@@ -87,7 +87,7 @@ public partial class MainWindow
     }
 
     // ---------- 시작할 때 소리 부드럽게 ----------
-    private bool _startFadePending;
+    private volatile bool _startFadePending;
     private long _startFadeFrom;
 
     /// <summary>
@@ -103,6 +103,29 @@ public partial class MainWindow
         _startFadePending = true;
         _startFadeFrom = -1;
         ApplyAudioState();
+        HoldSilentUntilFade();
+    }
+
+    private int _silenceGen;
+
+    /// <summary>
+    /// 처음 재생(앱을 켠 뒤 첫 영상)에는 libvlc 의 소리 출력 장치가 아직 없어 볼륨 0 이 먹지 않는다(get_volume = -1).
+    /// 장치는 재생이 시작될 때 기본 볼륨으로 만들어져 처음 몇 ms 가 크게 나왔다가 0 으로 떨어지고 → '칙' 잡음.
+    /// 그래서 페이드가 시작될 때까지(최대 8초) 뒤에서 2ms 마다 볼륨을 0 으로 맞춰, 장치가 생기자마자 조용하게 한다.
+    /// </summary>
+    private void HoldSilentUntilFade()
+    {
+        int gen = ++_silenceGen;
+        var mp = _mp;
+        _ = Task.Run(async () =>
+        {
+            var until = DateTime.UtcNow.AddSeconds(8);
+            while (gen == Volatile.Read(ref _silenceGen) && _startFadePending && DateTime.UtcNow < until && !s_playerClosed)
+            {
+                try { if (mp.Volume != 0) mp.Volume = 0; } catch { return; }
+                await Task.Delay(2);
+            }
+        });
     }
 
     /// <summary>OnTick 에서: 재생 위치가 처음 움직이면 소리를 키운다. 멈춘 채 끝났으면(오류 등) 바로 원래대로.</summary>

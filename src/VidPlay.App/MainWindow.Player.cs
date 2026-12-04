@@ -634,6 +634,11 @@ public partial class MainWindow
     private void OnBuffering(float cache)
     {
         bool show = cache < 100f && _hasMedia;
+#if DEBUG
+        // 재생이 흐르기 시작한 뒤의 버퍼링(= 영상 · 소리 멈춤)만 남긴다
+        if (show && !BufferBox.IsVisible && _ytFirstProgress && CurrentItem?.IsOnline == true)
+            Trace.WriteLine($"[stall] @{_ytClock.ElapsedMilliseconds} t={_mp.Time} cache={cache:0}");
+#endif
         BufferBox.IsVisible = show;
         if (show) BufferText.Text = $"버퍼링 중… {cache:0}%";
     }

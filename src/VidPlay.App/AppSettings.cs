@@ -11,8 +11,8 @@ public sealed class AppSettings
     // --- 재생 ---
     public int Volume { get; set; } = 80;
     public bool Muted { get; set; } = false;
-    /// <summary>이전에 보던 위치부터 이어서 재생한다.</summary>
-    public bool ResumePlayback { get; set; } = true;
+    /// <summary>보던 영상 이어보기: 켜면 30초 넘게 본 영상을 다음에 멈춘 곳부터 재생한다. 기본은 끔(늘 처음부터).</summary>
+    public bool ResumePlayback { get; set; } = false;
     /// <summary>끝나면 대기열의 다음 영상을 자동 재생한다.</summary>
     public bool AutoPlayNext { get; set; } = true;
     /// <summary>파일 하나를 열면 같은 폴더의 다른 영상도 대기열에 넣는다.</summary>

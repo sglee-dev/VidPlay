@@ -381,7 +381,7 @@
             <Border Classes="card">
               <StackPanel Spacing="10">
                 <TextBlock Classes="h2" Text="재생"/>
-                <CheckBox x:Name="ResumeCheck" Content="이전에 보던 위치부터 이어서 재생"/>
+                <CheckBox x:Name="ResumeCheck" Content="보던 영상 이어보기 (켜면 30초 넘게 본 영상을 다음에 멈춘 곳부터 재생, 끄면 늘 처음부터)"/>
                 <CheckBox x:Name="SaveRecentCheck" Content="최근 재생 기록 저장 (끄면 기록을 남기지 않고 지금까지의 기록도 지움)"/>
                 <CheckBox x:Name="AutoNextCheck" Content="끝나면 다음 영상 자동 재생"/>
                 <CheckBox x:Name="AutoFolderCheck" Content="파일을 열면 같은 폴더의 영상도 플레이리스트에 추가"/>

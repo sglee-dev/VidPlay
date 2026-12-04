@@ -56,7 +56,8 @@ english.UpdateCaption=Updating VidPlay — it will restart automatically
 
 [Tasks]
 ; 바탕화면 바로 가기는 설치가 끝난 뒤 묻는다 ([Code] CurStepChanged)
-Name: "assoc"; Description: "{cm:AssocTask}"; GroupDescription: "{cm:FileTypes}"
+; 기본은 체크 해제 (원하는 사람만 '연결 프로그램' 목록에 추가)
+Name: "assoc"; Description: "{cm:AssocTask}"; GroupDescription: "{cm:FileTypes}"; Flags: unchecked
 
 [Files]
 ; 앱 + libvlc(코덱 플러그인 포함) 전체

@@ -614,7 +614,7 @@ public partial class MainWindow
             var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
             sp.Children.Add(new PhIcon { Kind = yt ? "monitor-play" : "film-strip", Width = 20, Height = 20, Foreground = (IBrush?)this.FindResource("AccentBrush") });
             var label = yt ? (YouTubeLink.IsYouTubeUrl(p) ? "유튜브" : VideoSites.SiteName(p)) + " · " + (_settings.OnlineTitles.GetValueOrDefault(p) ?? p) : Path.GetFileName(p);
-            if (_settings.ResumePositions.TryGetValue(p, out var ms)) label += $"   ·   {MediaFormats.FormatTime(ms)}부터";
+            if (_settings.ResumePlayback && _settings.ResumePositions.TryGetValue(p, out var ms)) label += $"   ·   {MediaFormats.FormatTime(ms)}부터";
             sp.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
             b.Content = sp;
             ToolTip.SetTip(b, p);
@@ -795,6 +795,7 @@ public partial class MainWindow
     private void SaveResume()
     {
         if (_index < 0 || _index >= _queue.Count || !_hasMedia) return;
+        if (!_settings.ResumePlayback) return;   // 이어보기를 끄면 위치도 남기지 않는다
         var item = _queue[_index];
         var path = item.Path;
         // 온라인 영상은 새 영상의 정보를 받는 중 · 버퍼링 중이면 기억하지 않는다

@@ -29,6 +29,21 @@ public sealed record YtStoryboard(int Width, int Height, int Rows, int Columns, 
     }
 
     /// <summary>
+    /// 받은 그림(imgW × imgH)에서 (col, row) 칸의 픽셀 영역. 칸 크기는 Width × Height 를 쓴다 —
+    /// 마지막 그림은 남은 칸만큼만 작게 오므로(예: 3×3 대신 640×180 에 2칸) 그림 크기를 칸 수로 나누면 엉뚱하게 잘린다.
+    /// 그림이 칸 크기의 배수가 아니면(다른 배율로 온 경우) 예전처럼 나눠서 구한다. 칸이 그림 밖이면 null.
+    /// </summary>
+    public static (int X, int Y, int W, int H)? CellRect(YtStoryboard sb, int col, int row, int imgW, int imgH)
+    {
+        if (imgW <= 0 || imgH <= 0 || sb.Columns <= 0 || sb.Rows <= 0) return null;
+        int cw = sb.Width, ch = sb.Height;
+        if (cw <= 0 || ch <= 0 || imgW % cw != 0 || imgH % ch != 0) { cw = imgW / sb.Columns; ch = imgH / sb.Rows; }
+        int x = col * cw, y = row * ch;
+        if (cw <= 0 || ch <= 0 || x + cw > imgW || y + ch > imgH) return null;
+        return (x, y, cw, ch);
+    }
+
+    /// <summary>
     /// yt-dlp 형식 목록의 storyboard(sb0 · sb1 …) 중 가로 · 세로 모두 maxSide 이하에서 칸 넓이가 가장 큰 것.
     /// 넓이로 고르는 까닭: 세로 영상은 50×90 칸과 48×27 칸이 함께 오기도 해 가로 길이만 보면 엉뚱한 것을 고를 수 있다.
     /// </summary>

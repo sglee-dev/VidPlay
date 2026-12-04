@@ -30,9 +30,8 @@ public partial class MainWindow
         var task = Sheet(at.Url);
         if (task.IsCompletedSuccessfully && task.Result is { } bmp)
         {
-            int cw = bmp.PixelSize.Width / sb.Columns, chh = bmp.PixelSize.Height / sb.Rows;
-            if (cw > 0 && chh > 0)
-                SeekThumb.Source = new CroppedBitmap(bmp, new PixelRect(at.Col * cw, at.Row * chh, cw, chh));
+            if (YtStoryboard.CellRect(sb, at.Col, at.Row, bmp.PixelSize.Width, bmp.PixelSize.Height) is { } c)
+                SeekThumb.Source = new CroppedBitmap(bmp, new PixelRect(c.X, c.Y, c.W, c.H));
         }
         else if (!task.IsCompleted)
         {

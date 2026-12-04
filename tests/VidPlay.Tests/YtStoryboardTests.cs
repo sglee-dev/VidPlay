@@ -43,6 +43,17 @@ public class YtStoryboardTests
     }
 
     [Fact]
+    public void CellRect_LastSheetIsSmaller_UsesCellSize()
+    {
+        // 실제 Big Buck Bunny sb0: 320×180 칸, 3×3. 보통 그림 960×540, 마지막 그림은 640×180(2칸)
+        var sb = new YtStoryboard(320, 180, 3, 3, 0.2, new[] { new YtStoryboardImage("x", 10) });
+        Assert.Equal((320, 0, 320, 180), YtStoryboard.CellRect(sb, 1, 0, 640, 180));
+        Assert.Equal((640, 360, 320, 180), YtStoryboard.CellRect(sb, 2, 2, 960, 540));
+        Assert.Null(YtStoryboard.CellRect(sb, 2, 0, 640, 180));          // 그림 밖
+        Assert.Equal((100, 60, 100, 60), YtStoryboard.CellRect(sb, 1, 1, 300, 180));   // 다른 배율이면 나눠서
+    }
+
+    [Fact]
     public void PickBest_VerticalVideo_PicksLargestCellNotWidest()
     {
         // 실제 세로 영상(2158×3840)의 목록: sb1 25×45, sb2 48×27, sb0 50×90

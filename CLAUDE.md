@@ -77,7 +77,7 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 
 ## 현재 상태 (2026-12-05 기준)
 
-- **v0.1.10 (2026-12-05)**: 진행 막대 미리보기 — 내 PC 파일은 끄는 동안 화면이 따라옴(0.15초 간격 + 건너뛴 마지막 자리는 잠시 뒤 한 번 더, 끄는 동안 소리 끔), 유튜브는 storyboard 그림(`YtStoryboard` · `MainWindow.SeekPreview.cs`, 칸 넓이로 고름, 칸을 영상 모양에 맞춤, 재생 3초 뒤 미리 받아 둠). 사용설명서 0.1.10(18쪽, 그림 06-seekpreview.png — Big Buck Bunny). 릴리스 뒤 VersionPrefix 0.1.11.
+- **v0.1.10 (2026-12-05)**: 진행 막대 미리보기 — 내 PC 파일은 끄는 동안 화면이 따라옴(0.15초 간격 + 건너뛴 마지막 자리는 잠시 뒤 한 번 더, 끄는 동안 소리 끔), 유튜브는 storyboard 그림(`YtStoryboard` · `MainWindow.SeekPreview.cs`, 칸 넓이로 고름, 칸을 영상 모양에 맞춤, 재생 3초 뒤 미리 받아 둠). 사용설명서 0.1.10(18쪽, 그림 06-seekpreview.png — Big Buck Bunny). 릴리스 뒤 VersionPrefix 0.1.11. 릴리스 직후 창 크기 시험(작은 창 736×519 · 보통 · 최대화 · 전체 화면 · 극장 · 미니)에서 미리보기는 모두 영상 안에 맞게 뜸. 그때 찾은 것: 마지막 storyboard 그림은 남은 칸만큼 작게 옴(예: 960×540 대신 640×180) → `YtStoryboard.CellRect` 로 칸 크기로 자르게 고침(main 에만, 0.1.10 에는 없음). 시험 스크립트 주의: PowerShell 변수는 대소문자를 안 가림($h 와 $H, $b 와 $B 가 같은 변수).
 
 - **v0.1.9 (2026-12-05)**: 설치 후 바탕화면 바로 가기 질문(iss `CurStepChanged`, 조용한 설치 · 업데이트는 묻지 않음) · 제거 때 삭제, 연결 프로그램 작업 기본 해제(`Flags: unchecked`), 플레이어 하나만(`SingleInstance` Mutex + 파이프, 설정 `AllowMultipleInstances` 기본 false, 개발 빌드는 이름이 달라 설치본과 안 엮임), 이어보기 설정 기본 끔(`ResumePlayback` false, 끄면 위치 저장도 안 함). 이어보기 · 화질 바꾸기 시작은 `:start-time` + `:input-fast-seek`(키프레임, 뭉개짐 방지), `WatchStart` 는 '위치가 움직이는지'로 판단, 시작 페이드는 1초 안의 작은 전진만 시작으로 보고 페이드 전 소리 보정이 있으면 한 번 다시 맞춤. m4a 앞부분 받기 실패 시 재시도 → 직접 받기. 사용설명서 0.1.9 — 그림은 Big Buck Bunny(Blender 공식 채널 `aqz-KE-bpKQ`, CC BY 3.0) 흐림 없이 + 출처 표시. 싱크 측정 도구(scratchpad `avsync`, 화면 밝기/빨강 + 앱 소리 같은 시계): 처음 · 이어보기 · 이동 모두 +79~82ms 로 같음(시험 영상 `(대외비)`), 소리 속도 정확. 릴리스 뒤 VersionPrefix 0.1.10.
 

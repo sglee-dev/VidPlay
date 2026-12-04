@@ -157,9 +157,6 @@ public partial class MainWindow
         _holdTimer.Tick += (_, _) => { _holdTimer.Stop(); _longPress = _pressing; BeginHold(); };
         // 키보드 · 마우스 입력이 있으면 숨겼던 정보를 다시 보인다 (본창 어디서든, 영상 위에서도).
         Overlay.PointerMoved += OnAnyPointerMoved;
-        Overlay.PointerMoved += (_, e) => UpdateExitFullHover(e.GetPosition(Overlay));
-        Overlay.PointerExited += (_, _) => UpdateExitFullHover(null);
-        ExitFullButton.Click += (_, _) => SetFullscreen(false);
         AddHandler(PointerMovedEvent, OnAnyPointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, (_, _) => Activity(), RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerWheelChangedEvent, (_, _) => Activity(), RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -1319,21 +1316,8 @@ public partial class MainWindow
         FullIcon.Kind = TopFullIcon.Kind = TitleFullIcon.Kind = _fullscreen ? "corners-in" : "corners-out";
         TitleBar.IsVisible = !_fullscreen;   // 전체 화면에서는 창 제목 줄이 없다
         ToolTip.SetTip(TopFullButton, _fullscreen ? "전체 화면 나가기 (Esc)" : "전체 화면 (F)");
-        _exitFullShown = false;
-        SetShown(ExitFullButton, false, fade: false);
         UpdateChrome();
         ShowControls();
-    }
-
-    // 전체 화면에서 마우스가 오른쪽 위(가로 300 · 세로 220 영역)에 오면 '기본 화면으로' 큰 버튼을 보인다.
-    private bool _exitFullShown;
-    private void UpdateExitFullHover(Point? p)
-    {
-        bool show = _fullscreen && p is { } q
-            && q.X >= Overlay.Bounds.Width - 300 && q.Y <= 220;
-        if (show == _exitFullShown) return;
-        _exitFullShown = show;
-        SetShown(ExitFullButton, show, fade: true);
     }
 
     private void SetTheater(bool on)

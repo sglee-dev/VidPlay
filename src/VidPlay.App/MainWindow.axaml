@@ -183,15 +183,6 @@
                 <local:PhIcon x:Name="TopFullIcon" Kind="corners-out"/>
               </Button>
 
-              <!-- 전체 화면: 오른쪽 위로 마우스를 가져가면 크게 보이는 '기본 화면으로' 버튼 -->
-              <Button x:Name="ExitFullButton" Classes="exitfull" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,60,28,0"
-                      IsVisible="False" ToolTip.Tip="기본 화면으로 돌아가기 (Esc)">
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                  <local:PhIcon Kind="corners-in" Width="34" Height="34" Foreground="White" VerticalAlignment="Center"/>
-                  <TextBlock Text="기본 화면" FontSize="20" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
-                </StackPanel>
-              </Button>
-
               <!-- 아래쪽: 컨트롤 막대 -->
               <Border x:Name="BottomBar" VerticalAlignment="Bottom" Padding="12,40,12,6" IsVisible="False">
                 <Border.Background>

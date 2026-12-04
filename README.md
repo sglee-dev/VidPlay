@@ -69,7 +69,7 @@
 > **추가 정보 → 실행** 을 누르면 됩니다. PowerShell 로 미리 차단을 풀 수도 있습니다.
 >
 > ```powershell
-> Unblock-File .\VidPlay-Setup-0.1.3.exe
+> Unblock-File .\VidPlay-Setup-0.1.4.exe
 > ```
 
 **요구 사항:** Windows 10 / 11 (64비트). .NET 이나 코덱을 따로 설치할 필요가 없습니다.

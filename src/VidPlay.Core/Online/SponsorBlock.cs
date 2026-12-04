@@ -10,22 +10,22 @@ public sealed record SkipSegment(double Start, double End, string Category)
 {
     public string Label => Category switch
     {
-        "sponsor" => "광고",
+        "sponsor" => "협찬",
         "selfpromo" => "홍보",
         "interaction" => "구독 · 좋아요 부탁",
-        _ => "광고",
+        _ => "협찬 · 홍보",
     };
 }
 
 /// <summary>
-/// SponsorBlock(sponsor.ajay.app): 사람들이 표시한 '영상 속 광고 · 홍보 구간' 공개 데이터베이스.
+/// SponsorBlock(sponsor.ajay.app): 사람들이 표시한 '영상 속 협찬 · 홍보 구간' 공개 데이터베이스.
 /// 개인 정보 보호를 위해 영상 ID 대신 SHA-256 해시의 앞 4글자만 보내고, 받은 목록에서 우리 영상을 고른다.
 /// </summary>
 public static class SponsorBlock
 {
     public const string Api = "https://sponsor.ajay.app/api/skipSegments/";
 
-    /// <summary>자동으로 건너뛸 종류: 광고, 자기 홍보, 구독 · 좋아요 부탁.</summary>
+    /// <summary>자동으로 건너뛸 종류: 협찬, 자기 홍보, 구독 · 좋아요 부탁.</summary>
     public static readonly string[] Categories = { "sponsor", "selfpromo", "interaction" };
 
     public static string HashPrefix(string videoId)

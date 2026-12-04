@@ -699,7 +699,7 @@ public partial class MainWindow
         if (!_hasMedia) return;
         long len = _length > 0 ? _length : _mp.Length;
         long t = CurrentTime();
-        SkipSponsorIfNeeded(t);   // 영상 속 광고 · 홍보 구간이면 건너뜀
+        SkipSponsorIfNeeded(t);   // 영상 속 협찬 · 홍보 구간이면 건너뜀
         CheckAudioDrops();        // 소리가 계속 버려지면 다시 맞춤
         CheckRelayRefusal();      // 재생 중 유튜브가 데이터를 거절하면 HLS · 새 주소로
         CheckArrowReleased();
@@ -1368,7 +1368,12 @@ public partial class MainWindow
     // ======================================================================
     private void OnKey(object? sender, KeyEventArgs e)
     {
-        if (!PagePlayer.IsVisible) return;
+        if (!PagePlayer.IsVisible)
+        {
+            // 설정 · 정보 화면: 전체 화면 · 미니 · 극장이면 Esc 로 기본 화면으로 ('기본 화면으로' 버튼 툴팁의 Esc)
+            if (e.Key == Key.Escape && (_fullscreen || _mini || _theater)) { ExitToNormalView(); e.Handled = true; }
+            return;
+        }
         if (e.Source is TextBox) return;
         Activity(pointer: false);   // 정보가 보이는 중이면 계속 보이게 (숨겨졌으면 그대로 둔다)
         bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);

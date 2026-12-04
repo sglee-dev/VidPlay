@@ -780,9 +780,21 @@ public partial class BrowserWindow : Window
     {
         string? text = null;
         try { if (Clipboard != null) text = await Clipboard.TryGetTextAsync(); } catch { }
-        var urls = BrowserAddress.ExtractUrls(text);
-        if (urls.Count == 0) ShowInfo("x", "복사한 내용에 URL 이 없습니다.", seconds: 3);
-        else await AddCheckedAsync(urls.Select(u => new UrlEntry(u, "")).ToList());
+        await AddTextUrlsAsync(BrowserAddress.ExtractUrls(text), "복사한 내용");
+    }
+
+    /// <summary>
+    /// 붙여 넣기 · 링크 글자 끌어놓기로 받은 주소를 넣는다. 파일에서 불러올 때와 같은 규칙:
+    /// URL 리스트는 웹페이지용이라 동영상 링크(유튜브 · 다른 동영상 사이트 · 동영상 파일 주소)는 넣지 않는다.
+    /// </summary>
+    private async Task AddTextUrlsAsync(IReadOnlyList<string> urls, string what)
+    {
+        if (urls.Count == 0) { ShowInfo("x", $"{what}에 URL 이 없습니다.", seconds: 3); return; }
+        var web = urls.Where(u => !IsVideoUrl(u)).Select(u => new UrlEntry(u, "")).ToList();
+        int videos = urls.Count - web.Count;
+        if (web.Count == 0)
+            ShowInfo("x", $"{what}에 웹페이지 URL 이 없습니다 (동영상 링크 {videos}개는 넣지 않음).", seconds: 6);
+        else await AddCheckedAsync(web, videos);
     }
 
     private void OnUrlTapped(object? sender, TappedEventArgs e)
@@ -835,9 +847,7 @@ public partial class BrowserWindow : Window
                 await AddFromFilesAsync(paths, "끌어놓은 파일");
                 return;
             }
-            var urls = BrowserAddress.ExtractUrls(MainWindow.DroppedText(e.Data));
-            if (urls.Count == 0) ShowInfo("x", "끌어놓은 것에 URL 이 없습니다.", seconds: 3);
-            else await AddCheckedAsync(urls.Select(u => new UrlEntry(u, "")).ToList());
+            await AddTextUrlsAsync(BrowserAddress.ExtractUrls(MainWindow.DroppedText(e.Data)), "끌어놓은 것");
         }
         catch (Exception ex)
         {

@@ -116,12 +116,12 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 
 ## 다음에 할 일 (추천 순서)
 
-**A. [2026-12-04 밤 — 0.1.7 에서 바로 할 것]** 사용설명서를 코드와 대조하다 찾은 앱 쪽 문제 (아직 안 고침):
-   1. 협찬 구간을 건너뛸 때 앱 알림 라벨이 '광고' 로 나옴(`Core\Online\SponsorBlock.cs` 13행 근처) → '협찬 · 홍보' 등으로 (문구 규칙).
-   2. 미니 브라우저 URL 리스트: 파일 · 폴더에서 불러올 때는 동영상 링크를 빼는데, Ctrl+V · 링크 글자 끌어놓기는 거르지 않아 동영상 링크도 들어감(`BrowserWindow.axaml.cs` 붙여 넣기 · 끌어놓기 부분) → 같은 규칙으로 맞출지 사용자에게 확인.
-   3. 플레이리스트 파일 불러오기에서 유튜브가 아닌 링크가 '이미 있는 N개' 로 잘못 세어짐(`MainWindow.Playlist.cs` 42~43행 근처, Core `VideoLinks` 는 유튜브만 꺼냄).
-   4. 설정 · 정보 화면에서는 Esc 가 동작하지 않는데 '기본 화면으로' 버튼 툴팁에 "(Esc)" 가 있음(`MainWindow.Player.cs` OnKey 앞부분, `MainWindow.axaml` ExitPageButton).
-   - 고친 뒤 테스트 · 앱 실행 확인, CHANGELOG [Unreleased] 에 기록. 릴리스는 사용자가 부탁할 때.
+**A. [완료 2026-12-04 밤, DESKTOP-7RGI27M — 0.1.7-dev, 아직 릴리스 안 함]** 사용설명서를 코드와 대조하다 찾은 앱 쪽 문제 4가지를 고침 (CHANGELOG [Unreleased]):
+   1. 협찬 구간 알림 라벨 '광고' → '협찬'(`SkipSegment.Label`, 기본값 '협찬 · 홍보').
+   2. 미니 브라우저 URL 리스트: Ctrl+V · 링크 글자 끌어놓기도 파일 불러오기와 같은 규칙(사용자 결정) — 동영상 링크는 빼고 개수 안내(`AddTextUrlsAsync`).
+   3. 플레이리스트 파일 불러오기의 '이미 있는 N개' 를 `VideoSites.Key` 로 셈(유튜브 ID 만 보던 것).
+   4. 설정 · 정보 화면에서 Esc → 전체 화면 · 미니 · 극장 해제(`OnKey` 앞부분). 실행 확인: 설정 화면에서 Esc 로 전체 화면 1920x1080 · 미니 480x270 → 보통 창 1180x760.
+   - 테스트 262개 통과, 빌드 경고 0. 릴리스는 사용자가 부탁할 때.
 
 0. **[2026-12-04 설치 파일 시험 — 이어서 할 것]** `make-installer.ps1` 로 VidPlay-Setup-0.1.0.exe(54.9MB) 생성, 테스트 89개 통과. `/VERYSILENT /CURRENTUSER` 설치 확인: `%LOCALAPPDATA%ProgramsVidPlay`(200MB, libvlc 64비트만 322개), 시작 메뉴, 제거 항목, 연결 프로그램(.mp4 OpenWithProgids) 정상. **이 PC 에는 지금 설치된 상태**(제거 시험은 아직).
    - [해결됨] 설치된 앱에서 무작위 세로 영상이 0:00 에서 멈추던 문제: 더빙 음성이 여러 개인 영상의 HLS 를 libvlc 3 이 열지 못하고 바로 끝남 → 더빙이 여러 개면 처음부터 따로 받는 방식, HLS 가 15초 안에 0:00 에서 끝나면 자동으로 따로 받는 방식으로 다시 재생(`RetryWithoutHlsIfInstantEnd`). 개발 빌드 · 설치본 모두 재생 확인.

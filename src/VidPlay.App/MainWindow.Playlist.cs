@@ -35,12 +35,18 @@ public partial class MainWindow
             catch (Exception ex) { Program.Log("[playlist] load " + ex.Message); ShowToast("x", "파일을 읽지 못했습니다"); return; }
             if (links.Count == 0) { ShowToast("x", "파일에 동영상 링크가 없습니다"); return; }
 
-            // 이미 플레이리스트에 있는 영상은 다시 넣지 않는다
+            // 이미 플레이리스트에 있는 영상은 다시 넣지 않는다.
+            // 비교는 VideoSites.Key 로(유튜브는 영상 ID, 다른 사이트는 주소) — 유튜브 ID 가 없는 링크를 '이미 있음'으로 세지 않게.
             var have = new HashSet<string>(StringComparer.Ordinal);
             foreach (var q in _queue)
-                if (q.IsYouTube && YouTubeLink.TryGetVideoId(q.Path, out var qid)) have.Add(qid);
-            var fresh = links.Where(l => YouTubeLink.TryGetVideoId(l.Url, out var id) && !have.Contains(id)).ToList();
-            int dup = links.Count - fresh.Count;
+                if (q.IsOnline) have.Add(VideoSites.Key(q.Path));
+            var fresh = new List<VideoLink>(links.Count);
+            int dup = 0;
+            foreach (var l in links)
+            {
+                if (have.Add(VideoSites.Key(l.Url))) fresh.Add(l);
+                else dup++;
+            }
             if (fresh.Count == 0) { ShowToast("queue", $"동영상 {links.Count}개가 모두 이미 플레이리스트에 있습니다"); return; }
 
             // 살아 있는지 확인 (동시에 4개). 확인하지 못한 것(연결 실패 등)은 없어졌다고 단정하지 않고 넣는다.

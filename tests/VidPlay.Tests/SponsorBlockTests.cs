@@ -34,7 +34,7 @@ public class SponsorBlockTests
         var segs = SponsorBlock.Parse(Json, "abcdefghijk");
         Assert.Equal(2, segs.Count);
         Assert.Equal(10.0, segs[0].Start);
-        Assert.Equal("광고", segs[0].Label);
+        Assert.Equal("협찬", segs[0].Label);
         Assert.Equal(120.5, segs[1].Start);
         Assert.Equal("홍보", segs[1].Label);
     }

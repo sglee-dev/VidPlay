@@ -50,7 +50,7 @@ public sealed class AppSettings
     public string YouTubeAudioLang { get; set; } = "";
     /// <summary>기본 자막. 0=끔, 1=한국어(없으면 자동 번역), 2=영상 원래 언어</summary>
     public int YouTubeSubMode { get; set; } = 0;
-    /// <summary>영상 속 광고 · 홍보 구간(SponsorBlock 에 표시된 곳)을 자동으로 건너뛴다.</summary>
+    /// <summary>영상 속 협찬 · 홍보 구간(SponsorBlock 에 표시된 곳)을 자동으로 건너뛴다.</summary>
     public bool SkipSponsors { get; set; } = true;
     /// <summary>유튜브 주소 → 영상 제목 (최근 재생 목록에 보여 줄 이름)</summary>
     public Dictionary<string, string> OnlineTitles { get; set; } = new();

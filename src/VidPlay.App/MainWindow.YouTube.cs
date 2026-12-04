@@ -576,7 +576,7 @@ public partial class MainWindow
         _lastVlcTime = -1;
     }
 
-    // ---------- 영상 속 광고 · 홍보 구간 건너뛰기 (SponsorBlock) ----------
+    // ---------- 영상 속 협찬 · 홍보 구간 건너뛰기 (SponsorBlock) ----------
     private IReadOnlyList<SkipSegment> _skipSegs = Array.Empty<SkipSegment>();
     private DateTime _lastSkipAt;
 
@@ -589,7 +589,7 @@ public partial class MainWindow
         if (segs.Count > 0) ShowToast("skip-forward-fill", $"협찬 · 홍보 구간 {segs.Count}곳은 자동으로 건너뜁니다");
     }
 
-    /// <summary>재생 위치가 광고 · 홍보 구간에 들어오면 구간 끝으로 넘긴다 (OnTick 에서 부른다).</summary>
+    /// <summary>재생 위치가 협찬 · 홍보 구간에 들어오면 구간 끝으로 넘긴다 (OnTick 에서 부른다).</summary>
     private void SkipSponsorIfNeeded(long nowMs)
     {
         if (_skipSegs.Count == 0 || !_settings.SkipSponsors || !_mp.IsPlaying) return;

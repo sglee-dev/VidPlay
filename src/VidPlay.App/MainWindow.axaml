@@ -91,6 +91,11 @@
 
       <Grid Grid.Row="1">
 
+        <!-- 설정 · 정보 화면에서 전체 화면일 때 오른쪽 위 '기본 화면으로' (사이드바 · 위 막대가 숨겨지므로) -->
+        <Button x:Name="ExitPageButton" Classes="pb exitmode" ZIndex="10" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,8,12,0"
+                IsVisible="False" ToolTip.Tip="기본 화면으로 (Esc)">
+          <local:PhIcon Kind="corners-in"/>
+        </Button>
         <!-- ① 재생 -->
         <Grid x:Name="PagePlayer" ColumnDefinitions="*,Auto">
 
@@ -127,10 +132,6 @@
                       <TextBlock Classes="h1" Text="동영상 및 링크를 여기에 끌어다 놓으세요" HorizontalAlignment="Center"/>
                       <TextBlock Classes="muted" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
                                  Text="mp4 · mkv · avi · mov · webm · 음악 파일과 유튜브 링크까지&#10;동영상은 코덱 설치 없이, 유튜브는 링크만으로 바로 재생합니다&#10;링크는 복사한 뒤 Ctrl+V 로 붙여 넣어도 됩니다"/>
-                      <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,8,0,0">
-                        <Button x:Name="OpenFileButton" Classes="primary" Content="파일 열기…"/>
-                        <Button x:Name="OpenFolderButton" Classes="ghost" Content="폴더 열기…"/>
-                      </StackPanel>
                       <StackPanel x:Name="RecentBox" Spacing="2" Margin="0,18,0,0" IsVisible="False">
                         <Grid ColumnDefinitions="*,Auto">
                           <TextBlock Classes="h2" Text="최근 재생"/>
@@ -183,6 +184,11 @@
                 <local:PhIcon x:Name="TopFullIcon" Kind="corners-out"/>
               </Button>
 
+              <!-- 오른쪽 위: 기본 화면으로 — 위 버튼들이 없는 때(영상이 없는 전체 화면 · 극장 · 미니)에만, 같은 자리에 -->
+              <Button x:Name="ExitModeButton" Classes="pb exitmode" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,8,12,0"
+                      IsVisible="False" ToolTip.Tip="기본 화면으로 (Esc)">
+                <local:PhIcon Kind="corners-in"/>
+              </Button>
               <!-- 아래쪽: 컨트롤 막대 -->
               <Border x:Name="BottomBar" VerticalAlignment="Bottom" Padding="12,40,12,6" IsVisible="False">
                 <Border.Background>

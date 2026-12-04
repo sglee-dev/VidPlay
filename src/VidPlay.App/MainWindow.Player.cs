@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
@@ -127,10 +127,10 @@ public partial class MainWindow
         TheaterButton.Click += (_, _) => SetTheater(!_theater);
         FullButton.Click += (_, _) => SetFullscreen(!_fullscreen);
         TopFullButton.Click += (_, _) => SetFullscreen(!_fullscreen);
+        ExitModeButton.Click += (_, _) => ExitToNormalView();
+        ExitPageButton.Click += (_, _) => ExitToNormalView();
         TopShotButton.Click += (_, _) => TakeScreenshot();
         TitleFullButton.Click += (_, _) => SetFullscreen(!_fullscreen);
-        OpenFileButton.Click += async (_, _) => await OpenFilesAsync(append: false);
-        OpenFolderButton.Click += async (_, _) => await OpenFolderAsync();
         QueueAddButton.Click += async (_, _) => await OpenFilesAsync(append: true);
         QueueClearButton.Click += (_, _) => ClearQueue();
         QueueCollapseButton.Click += (_, _) => ToggleQueuePanel();
@@ -201,7 +201,14 @@ public partial class MainWindow
         {
             if (e.Property != WindowStateProperty) return;
             if (_fullscreen && !_portraitFull && WindowState != WindowState.FullScreen)
-            { _fullscreen = false; UpdateChrome(); }
+            {
+                // 바깥(윈도우 단축키 등)에서 전체 화면이 풀렸을 때: 제목 줄 · 버튼 모양도 기본 화면으로 되돌린다
+                _fullscreen = false;
+                TitleBar.IsVisible = true;
+                FullIcon.Kind = TopFullIcon.Kind = TitleFullIcon.Kind = "corners-out";
+                ToolTip.SetTip(TopFullButton, "전체 화면 (F)");
+                UpdateChrome();
+            }
             // 세로 영상에서 최대화(버튼 · 제목 줄 더블클릭) → 화면 높이에 맞춘 세로 창
             if (WindowState == WindowState.Maximized && !_fullscreen && !_mini && UsePortraitLayout)
                 Dispatcher.UIThread.Post(TogglePortraitMaximize);
@@ -240,13 +247,6 @@ public partial class MainWindow
         });
         var paths = res.Select(f => f.TryGetLocalPath()).Where(p => p != null).Cast<string>().ToList();
         if (paths.Count > 0) OpenPaths(paths, append, explicitFiles: true);
-    }
-
-    private async Task OpenFolderAsync()
-    {
-        var res = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "재생할 폴더 선택" });
-        var path = res.FirstOrDefault()?.TryGetLocalPath();
-        if (path != null) OpenPaths(new[] { path }, append: false, explicitFiles: false);
     }
 
     // 파일뿐 아니라 브라우저에서 끌어온 링크(글)도 받는다.
@@ -356,6 +356,7 @@ public partial class MainWindow
 
         _hasMedia = true;
         IdlePanel.IsVisible = false;
+        UpdateExitButtons();
         OverlayTitle.Text = item.Title;
         SetWindowTitle(item.Title);
         if (PagePlayer.IsVisible) PageTitle.Text = item.Title;
@@ -450,6 +451,7 @@ public partial class MainWindow
         _extSubs.Clear(); _extSub = null; SubText.Text = "";
         IdlePanel.IsVisible = true;
         UpdateQualityBadge();
+        UpdateExitButtons();
         SetWindowTitle(null);
         if (PagePlayer.IsVisible) PageTitle.Text = "재생";
         RefreshRecent();
@@ -998,6 +1000,7 @@ public partial class MainWindow
         SetShown(BottomBar, _hasMedia, fade: true);
         SetShown(TopOverlay, _hasMedia && (_fullscreen || _theater || _mini), fade: true);
         SetShown(TopFullButton, _hasMedia && _fullscreen, fade: true);   // 창 모드에서는 제목 줄의 버튼을 쓴다
+        UpdateExitButtons();
         SetShown(TopShotButton, _hasMedia && _fullscreen, fade: true);   // 전체 화면 오른쪽 위 캡처 버튼
         Overlay.Cursor = Cursor.Default;
         _cursorVisible = true;
@@ -1010,6 +1013,7 @@ public partial class MainWindow
         SetShown(BottomBar, false, fade: true);
         SetShown(TopOverlay, false, fade: true);
         SetShown(TopFullButton, false, fade: true);
+        UpdateExitButtons();
         SetShown(TopShotButton, false, fade: true);
         SeekTip.IsVisible = false;
         Overlay.Cursor = new Cursor(StandardCursorType.None);
@@ -1314,8 +1318,8 @@ public partial class MainWindow
             else WindowState = _stateBeforeFull;
         }
         FullIcon.Kind = TopFullIcon.Kind = TitleFullIcon.Kind = _fullscreen ? "corners-in" : "corners-out";
-        TitleBar.IsVisible = !_fullscreen;   // 전체 화면에서는 창 제목 줄이 없다
         ToolTip.SetTip(TopFullButton, _fullscreen ? "전체 화면 나가기 (Esc)" : "전체 화면 (F)");
+        TitleBar.IsVisible = !_fullscreen;   // 전체 화면에서는 창 제목 줄이 없다
         UpdateChrome();
         ShowControls();
     }
@@ -1324,6 +1328,7 @@ public partial class MainWindow
     {
         _theater = on;
         TheaterButton.Classes.Set("on", on);
+        UpdateControlVisibility();   // 좁은 화면에서도 극장 모드면 끄는 버튼을 보인다
         UpdateChrome(fade: true);   // 사이드바 · 위 막대가 부드럽게 접히고 펴진다 (창 크기는 그대로라 끊김 없음)
         ShowControls();
     }
@@ -1386,5 +1391,31 @@ public partial class MainWindow
         // 접어 둔 플레이리스트는 오른쪽에 좁은 띠로 남겨 다시 펼 수 있게 한다
         QueueStrip.IsVisible = onPlayer && !immersive && !QueueWanted;
         UpdateSubButton();
+        UpdateExitButtons();
+    }
+
+    // ---------- 오른쪽 위 '기본 화면으로' 버튼 ----------
+    // 전체 화면 · 극장 · 미니에서는 사이드바 · 위 막대 · 창 제목 줄이 숨는다. 영상이 없거나(시작 화면) 설정 · 정보 화면이면
+    // 아래 컨트롤 막대도 없어 Esc 말고는 돌아올 방법이 없었다 → 그때만 오른쪽 위(원래 전체 화면 버튼 자리)에 이 버튼을 둔다.
+    // 영상이 있으면 원래 버튼들(오른쪽 위 전체 화면 · 아래 막대의 극장 · 미니)이 그대로 그 일을 한다.
+    private void UpdateExitButtons()
+    {
+        if (ExitModeButton == null || PagePlayer == null) return;
+        bool onPlayer = PagePlayer.IsVisible;
+        bool special = _fullscreen || _theater || _mini;
+        SetShown(ExitModeButton, onPlayer && special && !_hasMedia, fade: false);
+        // 설정 · 정보 화면: 극장 모드는 사이드바가 다시 보이므로 전체 화면 · 미니일 때만
+        SetShown(ExitPageButton, !onPlayer && (_fullscreen || _mini), fade: false);
+        ToolTip.SetTip(ExitModeButton, _fullscreen ? "기본 화면으로 · 전체 화면 나가기 (Esc)"
+            : _mini ? "기본 화면으로 · 미니 플레이어 끄기 (Esc)" : "기본 화면으로 · 극장 모드 끄기 (Esc)");
+    }
+
+    /// <summary>전체 화면 · 미니 · 극장을 모두 끄고 기본 화면으로.</summary>
+    private void ExitToNormalView()
+    {
+        if (_fullscreen) SetFullscreen(false);
+        if (_mini) SetMini(false);
+        if (_theater) SetTheater(false);
+        UpdateExitButtons();
     }
 }

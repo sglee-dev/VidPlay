@@ -59,6 +59,17 @@ public partial class MainWindow : Window
 
         // 창이 화면에 뜬 뒤에 확인해야 업데이트 창을 이 창 위에 띄울 수 있다.
         if (_settings.AutoCheckUpdates) Opened += (_, _) => _ = CheckForUpdateAsync(silent: true);
+
+        // 지난 업데이트 때 받은 설치 파일(약 57MB)은 설치가 끝나면 필요 없다 → 시작할 때 지운다
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "VidPlay-update");
+                if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, recursive: true);
+            }
+            catch { /* 아직 쓰는 중이면 다음에 지운다 */ }
+        });
     }
 
     // ---------- 미니 브라우저 ----------

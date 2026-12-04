@@ -246,6 +246,44 @@ public partial class BrowserWindow : Window
         foreach (var c in ((Grid)Content!).Children.Where(c => Grid.GetRow((Control)c) < 3)) c.IsVisible = !on && (c != InfoBar || InfoBar.Tag is true);
         UrlPanel.IsVisible = !on && _s.BrowserShowList;
         UrlStrip.IsVisible = !on && !_s.BrowserShowList;
+        ShowExitChip(on);
+    }
+
+    // ---------- 페이지 전체 화면에서 오른쪽 위 '기본 화면으로' ----------
+    // 웹 페이지(WebView2)는 창 전체를 덮는 별도 화면이라 그 위에 단추를 얹을 수 없다 → 작은 창을 따로 띄운다.
+    // 자리 · 크기는 영상플레이어 전체 화면의 오른쪽 위 버튼과 같게(오른쪽 12 · 위 8, 36×36).
+    private Window? _exitChip;
+
+    private void ShowExitChip(bool on)
+    {
+        _exitChip?.Close();
+        _exitChip = null;
+        if (!on) return;
+        var btn = new Button { Content = new PhIcon { Kind = "corners-in" } };
+        btn.Classes.Add("pb"); btn.Classes.Add("exitmode");
+        ToolTip.SetTip(btn, "기본 화면으로 · 전체 화면 나가기 (Esc)");
+        btn.Click += (_, _) => ExitPageFullscreen();
+        var chip = _exitChip = new Window
+        {
+            SystemDecorations = SystemDecorations.None, CanResize = false, ShowInTaskbar = false, ShowActivated = false,
+            Background = Brushes.Transparent, TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent },
+            Width = 36, Height = 36, Topmost = true, Content = btn,
+        };
+        // 전체 화면으로 바뀐 뒤 화면 크기를 알 수 있으니 잠깐 뒤에 자리를 잡는다
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_exitChip != chip || Screens.ScreenFromWindow(this) is not { } scr) return;
+            double k = scr.Scaling;
+            chip.Position = new PixelPoint(scr.Bounds.Right - (int)Math.Round((36 + 12) * k), scr.Bounds.Y + (int)Math.Round(8 * k));
+            chip.Show(this);
+        }, DispatcherPriority.Background);
+    }
+
+    /// <summary>페이지 안 영상의 전체 화면을 끝내고 창도 원래대로.</summary>
+    private void ExitPageFullscreen()
+    {
+        _ = _core?.ExecuteScriptAsync("if (document.fullscreenElement) document.exitFullscreen();");
+        if (WindowState == WindowState.FullScreen) SetPageFullscreen(false);
     }
 
     /// <summary>URL 리스트를 펼치거나 오른쪽으로 접는다 (접으면 얇은 막대만 남음).</summary>

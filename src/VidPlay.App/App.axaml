@@ -215,6 +215,11 @@
     <Style Selector="Button.pb.chip">
       <Setter Property="Width" Value="NaN"/><Setter Property="Padding" Value="9,0"/><Setter Property="FontSize" Value="13"/>
     </Style>
+    <!-- 오른쪽 위 '기본 화면으로': 원래 전체 화면 버튼(pb)과 같은 자리 · 크기, 밝은 화면에서도 보이게 어두운 바탕만 더함 -->
+    <Style Selector="Button.pb.exitmode"><Setter Property="Background" Value="#8C000000"/></Style>
+    <Style Selector="Button.pb.exitmode:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#D9303030"/>
+    </Style>
     <!-- 화질 표 (1080p · 4K · AUTO): 자막(CC) 아이콘과 같은 흰 테두리 둥근 상자 + 굵고 작은 글자 -->
     <Style Selector="Button.pb.qbadge"><Setter Property="Padding" Value="4,0"/></Style>
     <Style Selector="Border.qbadge">

@@ -590,7 +590,7 @@ public partial class MainWindow
             c.IsVisible = !_mini;
         // 좁을 때: 스크린샷 · 극장 · 챕터 · 볼륨 막대 · 아래 전체 화면 버튼(오른쪽 위에 같은 버튼이 있음)을 숨긴다.
         ShotButton.IsVisible = !_mini && !narrow;
-        TheaterButton.IsVisible = !_mini && !narrow;
+        TheaterButton.IsVisible = !_mini && (!narrow || _theater);   // 극장 모드에서는 끄는 버튼이 있어야 마우스로 돌아온다
         ChapterText.IsVisible = !_mini && !narrow;
         VolBar.IsVisible = !_mini && !narrow;
         FullButton.IsVisible = !_mini && !narrow;

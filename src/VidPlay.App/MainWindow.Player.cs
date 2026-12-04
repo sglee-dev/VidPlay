@@ -365,7 +365,7 @@ public partial class MainWindow
         _lastEmbeddedSpu = -1;
         CancelOnlineSeek();
         _pendingSeekMs = -1;
-        if (allowResume && _settings.ResumePlayback && _settings.ResumePositions.TryGetValue(item.Path, out var ms) && ms > 5000)
+        if (allowResume && _settings.ResumePlayback && _settings.ResumePositions.TryGetValue(item.Path, out var ms) && ms >= AppSettings.MinResumeMs)
             _pendingSeekMs = ms;
 
         if (!PagePlayer.IsVisible) Navigate(NavPlayer);
@@ -736,6 +736,8 @@ public partial class MainWindow
         // 약 10초마다 이어보기 위치 저장 (타이머 간격이 바뀌어도 시간 기준으로)
         if (DateTime.UtcNow - _lastResumeSave >= TimeSpan.FromSeconds(10)) { _lastResumeSave = DateTime.UtcNow; SaveResume(); }
         _saveCounter++;
+        YtMarkProgress();
+        PrefetchNextIfReady();   // 온라인 영상이 잘 흐르면 다음 영상 정보를 미리
 #if DEBUG
         // 개발용: 2초마다 재생 시각 · 버퍼링 여부를 남긴다 (끊김 측정)
         if (_saveCounter % 25 == 0) Trace.WriteLine($"[play] t={_mp.Time} state={_mp.State} buffering={BufferBox.IsVisible} rate={_mp.Rate:0.##}");
@@ -752,10 +754,14 @@ public partial class MainWindow
     private void SaveResume()
     {
         if (_index < 0 || _index >= _queue.Count || !_hasMedia) return;
-        var path = _queue[_index].Path;
+        var item = _queue[_index];
+        var path = item.Path;
+        // 온라인 영상은 새 영상의 정보를 받는 중 · 버퍼링 중이면 기억하지 않는다
+        // (그동안 플레이어에 남은 이전 영상의 시간이 새 영상 위치로 잘못 저장될 수 있다)
+        if (item.IsOnline && (_ytChoice == null || BufferBox.IsVisible || _mp.State is not (VLCState.Playing or VLCState.Paused))) return;
         long len = _mp.Length, t = _mp.Time;
         if (len < 60_000) return;                                   // 1분 미만 영상은 기억하지 않는다
-        if (t > 5000 && t < len - 10_000) _settings.SetResume(path, t);
+        if (t >= AppSettings.MinResumeMs && t < len - 10_000) _settings.SetResume(path, t);
         else _settings.ResumePositions.Remove(path);
         SaveSettings();
     }

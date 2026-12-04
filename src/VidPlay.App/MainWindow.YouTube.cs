@@ -209,6 +209,8 @@ public partial class MainWindow
     {
         _ytCts?.Cancel();
         var cts = _ytCts = new CancellationTokenSource();
+        YtMark(null);   // 시작 시간 재기 (개발 빌드 trace.log)
+        _prefetchChecked = false;   // 이 영상이 흐르기 시작하면 다음 영상을 미리 준비
         _ytChoice = null;
         _ytCaption = null;
         _mp.Stop();
@@ -221,6 +223,18 @@ public partial class MainWindow
         if (!await EnsureYtDlpAsync()) { if (!Stale()) ShowToast("x", "yt-dlp 가 없어 온라인 영상을 재생할 수 없습니다"); return; }
         if (Stale()) return;
 
+        // 앞 영상을 보는 동안 이 영상 정보를 미리 받고 있었으면 그것을 기다린다 (같은 요청을 두 번 하지 않게)
+        Trace.WriteLine($"[yt] open row {_queue.IndexOf(item)}: fresh={item.YtFresh} prefetching={item.Prefetch != null}");
+        if (!item.YtFresh && item.Prefetch is { } pending)
+        {
+            BufferBox.IsVisible = true;
+            BufferText.Text = $"{item.Site} 영상 정보를 가져오는 중…";
+            try { await pending; } catch { }
+            if (Stale()) return;
+            if (item.YtFresh) YtMark("resolved (prefetched, waited)");
+        }
+        else if (item.YtFresh) YtMark("resolved (prefetched)");
+
         if (!item.YtFresh)
         {
             BufferBox.IsVisible = true;
@@ -231,6 +245,7 @@ public partial class MainWindow
                 item.Yt = yt;
                 item.ResolvedAt = DateTime.UtcNow;
                 item.OneAudioKey = null;   // 새 주소 → 음성 하나짜리 목록도 새로
+                YtMark("resolved (yt-dlp)");
             }
             catch (OperationCanceledException) { return; }
             catch (Exception ex)
@@ -300,6 +315,80 @@ public partial class MainWindow
     }
 
     private DispatcherTimer? _ytWatch;
+
+    // ---------- 다음 영상 미리 준비 ----------
+    private bool _prefetchChecked = true;
+
+    /// <summary>
+    /// 지금 온라인 영상이 4초 넘게 잘 흐르면, 플레이리스트의 다음 온라인 영상 정보(yt-dlp)와 HLS 목록을 뒤에서 미리 받아 둔다.
+    /// 다음 영상으로 넘어갈 때 '정보 가져오는 중'(약 3초)을 건너뛰고 바로 버퍼링부터 한다. 셔플이면 다음을 몰라 하지 않는다.
+    /// 영상마다 한 번, 한 개만 (유튜브에 요청을 몰아 보내지 않게). OnTick 에서 부른다.
+    /// </summary>
+    private void PrefetchNextIfReady()
+    {
+        if (_prefetchChecked || CurrentItem is not { IsOnline: true } || _mp.State != VLCState.Playing || BufferBox.IsVisible) return;
+        if (_mp.Time < Math.Max(0, _lastStartSeekMs) + 4000) return;
+        _prefetchChecked = true;
+        if (_settings.Shuffle || _settings.RepeatMode == 2 || _queue.Count < 2 || !YtDlp.IsInstalled) return;
+        int n = _index + 1;
+        if (n >= _queue.Count) { if (_settings.RepeatMode == 1) n = 0; else return; }
+        var next = _queue[n];
+        if (!next.IsOnline || next.YtFresh || next.Prefetch != null || next == CurrentItem) return;
+        Trace.WriteLine($"[yt] prefetch start: row {n}");
+        next.Prefetch = PrefetchAsync(next);
+    }
+
+    private async Task PrefetchAsync(PlayItem item)
+    {
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            var yt = await Task.Run(() => YtDlp.ResolveAsync(VideoSites.PlayUrl(item.Path)));
+            if (item.YtFresh) return;   // 그사이 재생하며 따로 받았음
+            item.Yt = yt;
+            item.ResolvedAt = DateTime.UtcNow;
+            item.OneAudioKey = null;
+            item.Title = yt.Title;
+            item.NotifyInfoChanged();
+            if (item.IsYouTube && !string.IsNullOrEmpty(yt.HlsManifest))
+            {
+                var lang = _ytAudioLang;
+                var hls = await MakeOneAudioHlsAsync(yt, lang);
+                if (hls != null) { item.OneAudioHls = hls; item.OneAudioKey = yt.Id + "|" + (lang ?? ""); }
+            }
+            Trace.WriteLine($"[yt] prefetched next in {sw.ElapsedMilliseconds} ms");
+        }
+        catch (Exception ex) { Trace.WriteLine($"[yt] prefetch failed: {ex.Message}"); }   // 재생할 때 다시 받는다
+        finally { item.Prefetch = null; }
+    }
+
+    /// <summary>온라인 스트림 버퍼(ms). 개발 빌드는 VIDPLAY_NETCACHE 로 바꿔 시험할 수 있다.</summary>
+    private static int NetCachingMs =>
+#if DEBUG
+        int.TryParse(Environment.GetEnvironmentVariable("VIDPLAY_NETCACHE"), out var n) && n > 0 ? n :
+#endif
+        3000;
+
+    // ---- 시작 시간 재기 (개발 빌드만 trace.log 에 [ytt] 로 남김): 정보 받기 → HLS 목록 → 재생 시작 → 첫 화면이 흐르기까지 ----
+    private readonly Stopwatch _ytClock = new();
+    private bool _ytFirstProgress = true;
+
+    [Conditional("DEBUG")]
+    private void YtMark(string? what)
+    {
+        if (what == null) { _ytClock.Restart(); _ytFirstProgress = false; return; }
+        Trace.WriteLine($"[ytt] {_ytClock.ElapsedMilliseconds,6} ms  {what}");
+    }
+
+    /// <summary>재생이 실제로 흐르기 시작한 때를 한 번 남긴다 (OnTick).</summary>
+    [Conditional("DEBUG")]
+    private void YtMarkProgress()
+    {
+        if (_ytFirstProgress || CurrentItem?.IsOnline != true) return;
+        if (_mp.State != VLCState.Playing || _mp.Time <= Math.Max(0, _lastStartSeekMs) + 200) return;
+        _ytFirstProgress = true;
+        YtMark($"first progress (t={_mp.Time})");
+    }
 
     /// <summary>
     /// 재생을 시작했는데 시간이 흐르지 않으면(검은 화면 · 버퍼링) 원인에 맞게 고친다.
@@ -431,13 +520,14 @@ public partial class MainWindow
                 if (CurrentItem != item || _ytChoice != c) return;
                 if (oneAudio == null) item.HlsFailed = true;   // 못 만들면 예전처럼 따로 받는 방식으로
                 else { item.OneAudioHls = oneAudio; item.OneAudioKey = key; }
+                YtMark("hls list ready");
             }
         }
 
         WhenVideoReady(() =>
         {
             if (CurrentItem != item || _ytChoice != c) return;
-            var opts = new List<string> { ":network-caching=3000", ":http-reconnect" };
+            var opts = new List<string> { ":network-caching=" + NetCachingMs, ":http-reconnect" };
             bool youTube = item?.IsYouTube == true;
             if (!youTube)
             {
@@ -467,6 +557,7 @@ public partial class MainWindow
             _lastStartHls = UseHls(v); _streamStartedAt = DateTime.UtcNow;
             UpdateQualityBadge();
             Trace.WriteLine($"[yt] play {(UseHls(v) ? oneAudio != null ? "HLS(clean)" : "HLS" : "separate")} maxH={_ytMaxHeight} audio={_ytAudioLang} opts={string.Join(" ", opts.Where(o => !o.Contains("http")))}");
+            YtMark("play called");
             using (var media = new Media(_libVLC, src, opts.ToArray()))
                 _mp.Play(media);
             if (Math.Abs(_rate - 1f) > 0.001f) _mp.SetRate(_rate);

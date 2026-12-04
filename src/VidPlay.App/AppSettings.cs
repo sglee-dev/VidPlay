@@ -88,6 +88,12 @@ public sealed class AppSettings
     /// <summary>파일 경로 -> 마지막 재생 위치(ms)</summary>
     public Dictionary<string, long> ResumePositions { get; set; } = new();
 
+    /// <summary>
+    /// 이어보기로 기억하는 가장 이른 위치. 예전엔 5초였는데, 잠깐 틀어 봤다 넘긴 영상(7 · 9 · 13초 …)이
+    /// 다음에 열 때 0:07 처럼 중간부터 시작해 '처음부터 안 나오는' 버그처럼 보였다 → 30초 넘게 본 것만.
+    /// </summary>
+    public const long MinResumeMs = 30_000;
+
     // --- 종료 ---
     /// <summary>끝낼 때 플레이리스트를 저장해 다음 실행 때 그대로 보여 준다. 기본은 저장하지 않음.</summary>
     public bool KeepPlaylist { get; set; } = false;
@@ -126,6 +132,8 @@ public sealed class AppSettings
                 // 종료 시 저장하지 않기로 했으면 예전 파일에 남은 리스트도 쓰지 않는다.
                 if (!s.KeepUrlList) { s.BrowserUrls.Clear(); s.BrowserLastUrl = ""; }
                 if (!s.KeepPlaylist) { s.SavedPlaylist.Clear(); s.SavedPlaylistIndex = -1; }
+                // 예전 규칙(5초)으로 남은 짧은 이어보기 위치는 지운다 (0:07 부터 시작하던 원인)
+                foreach (var k in s.ResumePositions.Where(p => p.Value < MinResumeMs).Select(p => p.Key).ToList()) s.ResumePositions.Remove(k);
                 return s;
             }
         }

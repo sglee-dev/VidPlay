@@ -39,6 +39,8 @@ public sealed class PlayItem : INotifyPropertyChanged
     public string? OneAudioHls { get; set; }
     public string? OneAudioKey { get; set; }
     public bool YtFresh => Yt != null && DateTime.UtcNow - ResolvedAt < TimeSpan.FromHours(4);
+    /// <summary>앞 영상을 보는 동안 미리 받고 있는 정보(yt-dlp · HLS 목록). 끝나면 null.</summary>
+    public Task? Prefetch { get; set; }
 
     public string Title
     {

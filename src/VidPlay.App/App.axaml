@@ -140,10 +140,11 @@
       <Setter Property="Background" Value="Transparent"/>
     </Style>
     <Style Selector="Button.nav Border.navicon">
-      <Setter Property="Width" Value="48"/><Setter Property="Height" Value="48"/>
-      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Width" Value="40"/><Setter Property="Height" Value="40"/>
+      <Setter Property="CornerRadius" Value="12"/>
       <Setter Property="Background" Value="Transparent"/>
     </Style>
+    <Style Selector="Button.nav local|PhIcon.ico"><Setter Property="Width" Value="21"/><Setter Property="Height" Value="21"/></Style>
     <Style Selector="Button.nav:pointerover Border.navicon">
       <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
     </Style>

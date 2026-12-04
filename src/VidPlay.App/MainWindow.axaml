@@ -39,9 +39,9 @@
   <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
 
     <!-- ===== 사이드바 ===== -->
-    <Border x:Name="Rail" Grid.Column="0" Width="96" Background="{DynamicResource SidebarBrush}"
+    <Border x:Name="Rail" Grid.Column="0" Width="68" Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,0,1,0">
-      <DockPanel Margin="10,16">
+      <DockPanel Margin="4,12">
         <StackPanel DockPanel.Dock="Bottom" Spacing="0">
           <Button x:Name="NavSettings" Classes="nav">
             <StackPanel Spacing="4">

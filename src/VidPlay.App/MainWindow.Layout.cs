@@ -384,7 +384,7 @@ public partial class MainWindow
         int serial = _fadeSerial.TryGetValue(c, out var n) ? n + 1 : 1;
         _fadeSerial[c] = serial;   // 이전 예약을 무효로
         var axis = AxisOf(c);
-        if (axis == Axis.Width) _naturalSize.TryAdd(c, c.Width);   // 사이드바 96, 대기열 330 (XAML 값)
+        if (axis == Axis.Width) _naturalSize.TryAdd(c, c.Width);   // 사이드바 68, 대기열 330 (XAML 값)
 
         if (!fade)
         {

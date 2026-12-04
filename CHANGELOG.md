@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-05
+
 ### 고침
 - 유튜브 진행 막대 미리보기: 영상 마지막 몇 초(마지막 미리보기 그림)에서 장면이 엉뚱하게 잘려 보이던 것 — 마지막 그림은 남은 칸만큼만 작게 오므로 칸 크기로 자름
 
@@ -198,7 +200,8 @@
 - 설치 폴더에 LICENSE, THIRD_PARTY_NOTICES, LGPL 전문 포함
 - README, 기술 문서(구조·자막·릴리스·새 PC 개발 환경), 기여 안내, `scripts/setup-dev.ps1`
 
-[Unreleased]: ../../compare/v0.1.10...HEAD
+[Unreleased]: ../../compare/v0.1.11...HEAD
+[0.1.11]: ../../releases/tag/v0.1.11
 [0.1.10]: ../../releases/tag/v0.1.10
 [0.1.9]: ../../releases/tag/v0.1.9
 [0.1.8]: ../../releases/tag/v0.1.8

@@ -205,6 +205,7 @@ public partial class MainWindow
     private void ApplyVideoShape(int w, int h)
     {
         _videoW = w; _videoH = h;
+        RefreshLocalInfo();   // 내 PC 파일: 영상 정보 칸에 해상도 넣기
         UpdateFill();
         ApplySubtitleStyle();
         UpdateQualityBadge();

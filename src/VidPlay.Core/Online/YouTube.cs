@@ -142,6 +142,16 @@ public sealed record YtVideo(
     public string? Referer { get; init; }
     /// <summary>장면 미리보기 그림 (진행 막대 위 미리보기용). 없으면 null.</summary>
     public YtStoryboard? Storyboard { get; init; }
+    /// <summary>조회수 · 올린 때 · 좋아요 · 설명 등 (영상 정보 칸용). 사이트가 주지 않은 값은 null.</summary>
+    public YtDetails Details { get; init; } = YtDetails.Empty;
+}
+
+/// <summary>yt-dlp 가 알려 준 영상의 부가 정보. 없는 값은 null.</summary>
+public sealed record YtDetails(
+    long? ViewCount, long? LikeCount, long? CommentCount, long? FollowerCount,
+    DateTimeOffset? Uploaded, bool UploadedHasTime, string? Description)
+{
+    public static readonly YtDetails Empty = new(null, null, null, null, null, false, null);
 }
 
 /// <summary>실제로 재생할 영상 + (따로 오는) 소리.</summary>
@@ -193,8 +203,23 @@ public static class YtParser
             Str(root, "id") ?? "", Str(root, "title") ?? "YouTube", Num(root, "duration"),
             root.TryGetProperty("is_live", out var l) && l.ValueKind == JsonValueKind.True,
             Str(root, "language"), Str(root, "uploader") ?? Str(root, "channel"), ua, formats, captions)
-        { HlsManifest = hls, Referer = referer, Storyboard = YtStoryboard.PickBest(boards) };
+        { HlsManifest = hls, Referer = referer, Storyboard = YtStoryboard.PickBest(boards), Details = ReadDetails(root) };
     }
+
+    /// <summary>조회수 · 좋아요 · 댓글 · 구독자 · 올린 때 · 설명.</summary>
+    private static YtDetails ReadDetails(JsonElement root)
+    {
+        DateTimeOffset? up = null; bool hasTime = false;
+        if (Long(root, "timestamp") is { } ts && ts > 0) { up = DateTimeOffset.FromUnixTimeSeconds(ts); hasTime = true; }
+        else if (Str(root, "upload_date") is { Length: 8 } d && DateTime.TryParseExact(d, "yyyyMMdd",
+                     System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day))
+            up = new DateTimeOffset(day, TimeSpan.Zero);
+        return new YtDetails(Long(root, "view_count"), Long(root, "like_count"), Long(root, "comment_count"),
+            Long(root, "channel_follower_count"), up, hasTime, Str(root, "description"));
+    }
+
+    private static long? Long(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) ? (long)d : null;
 
     /// <summary>yt-dlp 의 storyboard 형식(sb0 …): 칸 크기 · 행 · 열 · fps · 그림 조각(주소, 길이).</summary>
     private static YtStoryboard? ReadStoryboard(JsonElement f)

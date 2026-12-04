@@ -159,6 +159,7 @@ public partial class MainWindow
         // --- 탐색 · 볼륨 막대 ---
         Seek.UserValueChanged += OnSeekUser;
         Seek.Hover += OnSeekHover;
+        InitInfoPane();
         VolBar.UserValueChanged += (v, _) => SetVolume((int)Math.Round(v * 100), toast: false);
 
         // --- 영상 클릭 / 길게 누르기 / 휠 ---
@@ -417,6 +418,7 @@ public partial class MainWindow
         _skipSegs = Array.Empty<SkipSegment>();
         ClearSeekThumbs();      // 앞 영상의 장면 미리보기 그림은 놓아 준다
         _scrubbing = false;
+        ShowItemInfo(item);     // 영상 정보 칸: 내 PC 파일은 파일 정보, 온라인은 정보를 받은 뒤 채움
         if (_settings.AutoLoadSubtitles && !item.IsOnline)
             foreach (var s in SubtitleParser.FindSidecars(item.Path)) LoadExternalSubtitle(s, select: _extSub == null, quiet: true);
 
@@ -526,6 +528,7 @@ public partial class MainWindow
         _index = -1;
         _hasMedia = false;
         _extSubs.Clear(); _extSub = null; SubText.Text = "";
+        InfoText.Text = "";
         IdlePanel.IsVisible = true;
         UpdateQualityBadge();
         UpdateExitButtons();
@@ -640,6 +643,7 @@ public partial class MainWindow
     {
         _length = len;
         if (len <= 0) return;
+        RefreshLocalInfo();   // 내 PC 파일: 영상 정보 칸에 길이 넣기
         try
         {
             var ch = _mp.FullChapterDescriptions(-1);
@@ -1503,7 +1507,8 @@ public partial class MainWindow
             if (e.Key == Key.Escape && (_fullscreen || _mini || _theater)) { ExitToNormalView(); e.Handled = true; }
             return;
         }
-        if (e.Source is TextBox) return;
+        // 글 상자에서는 글자 입력에 키를 쓴다. 단, 읽기 전용 '영상 정보' 칸은 복사 · 선택 키만 쓰고 나머지는 플레이어로
+        if (e.Source is TextBox tb && (tb != InfoText || IsInfoSelectKey(e))) return;
         Activity(pointer: false);   // 정보가 보이는 중이면 계속 보이게 (숨겨졌으면 그대로 둔다)
         bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);

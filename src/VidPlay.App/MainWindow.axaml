@@ -326,7 +326,9 @@
               </Grid>
               <Button DockPanel.Dock="Bottom" x:Name="QueueClearButton" Classes="ghost" Content="플레이리스트 비우기" HorizontalAlignment="Stretch"
                       HorizontalContentAlignment="Center" Margin="0,10,0,0"/>
-              <Grid>
+              <!-- 위: 플레이리스트 / 가운데: 크기 조절 막대 / 아래: 영상 정보(읽기 전용, 끌어서 복사) -->
+              <Grid x:Name="QueueSplit" RowDefinitions="*,Auto,220">
+              <Grid MinHeight="90">
                 <Border x:Name="QueueEmpty" CornerRadius="12" BorderThickness="2" BorderBrush="{DynamicResource BorderSoftBrush}"
                         Background="Transparent" Margin="0,4" Padding="16,24" VerticalAlignment="Top">
                   <StackPanel Spacing="8">
@@ -357,6 +359,30 @@
                     </DataTemplate>
                   </ListBox.ItemTemplate>
                 </ListBox>
+              </Grid>
+              <GridSplitter x:Name="InfoSplitter" Grid.Row="1" Height="11" ResizeDirection="Rows" Background="Transparent"
+                            Cursor="SizeNorthSouth" ToolTip.Tip="위아래로 끌어 크기 조절">
+                <GridSplitter.Template>
+                  <ControlTemplate>
+                    <Border Background="Transparent">
+                      <Border Width="30" Height="3" CornerRadius="2" Background="{DynamicResource BorderSoftBrush}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                  </ControlTemplate>
+                </GridSplitter.Template>
+              </GridSplitter>
+              <Grid x:Name="InfoPane" Grid.Row="2" RowDefinitions="Auto,*" MinHeight="70">
+                <Grid ColumnDefinitions="*,Auto" Margin="4,0,0,6">
+                  <TextBlock Classes="h2" Text="영상 정보" VerticalAlignment="Center"/>
+                  <Button Grid.Column="1" x:Name="InfoCopyButton" Classes="iconbtn" Width="28" Height="28" ToolTip.Tip="전체 복사">
+                    <local:PhIcon Classes="ico" Width="16" Height="16" Kind="cd:clippy"/>
+                  </Button>
+                </Grid>
+                <TextBox Grid.Row="1" x:Name="InfoText" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                         FontSize="12" Padding="8,6" VerticalContentAlignment="Top" MinHeight="0" CaretBrush="Transparent"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         Watermark="영상을 재생하면 조회수 · 올린 날짜 · 설명이 여기에 나옵니다"/>
+              </Grid>
               </Grid>
             </DockPanel>
           </Border>

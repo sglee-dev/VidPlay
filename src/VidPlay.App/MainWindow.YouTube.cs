@@ -269,6 +269,7 @@ public partial class MainWindow
         SetWindowTitle(v.Title);
         if (PagePlayer.IsVisible) PageTitle.Text = v.Title;
         RefreshRecent();
+        ShowOnlineInfo(item, v);   // 플레이리스트 아래 '영상 정보' 칸
 
         var choice = YtPick.Choose(v, AutoHeight(_ytMaxHeight), _settings.YouTubePreferH264, _ytAudioLang);
         if (choice == null)

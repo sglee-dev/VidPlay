@@ -23,6 +23,8 @@ public sealed class AppSettings
     public int RepeatMode { get; set; } = 0;
     public bool Shuffle { get; set; } = false;
     public bool ShowQueue { get; set; } = true;
+    /// <summary>플레이리스트 패널 아래 '영상 정보' 칸의 높이(px). 가운데 막대를 끌어 바꾼다.</summary>
+    public double InfoPaneHeight { get; set; } = 220;
 
     // --- 엔진 (다음 실행부터 적용) ---
     public bool HardwareDecoding { get; set; } = true;

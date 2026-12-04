@@ -636,6 +636,9 @@ public partial class MainWindow
                     opts.Add(":start-time=" + (seekMs / 1000.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
                     // 키프레임(온전한 화면)에서 시작: 조각 중간부터 디코딩하면 다음 키프레임까지 화면이 뭉개져 보였다.
                     // 이어보기 · 화질 바꾸기는 저장한 자리보다 1~2초 앞에서 시작해도 괜찮다.
+#if DEBUG
+                    if (Environment.GetEnvironmentVariable("VIDPLAY_NOFASTSEEK") != "1")
+#endif
                     opts.Add(":input-fast-seek");
                     _pendingSeekMs = -1;
                     if (!quietSeek) ShowToast("arrow-counter-clockwise", $"{MediaFormats.FormatTime(seekMs)}부터 이어서 재생");

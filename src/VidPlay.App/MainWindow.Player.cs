@@ -69,16 +69,25 @@ public partial class MainWindow
         var opts = new List<string> { "--no-video-title-show", "--no-snapshot-preview", "--no-sub-autodetect-file",
             "--audio-time-stretch" };   // 배속 재생 때 소리도 빠르게 (음 높이는 그대로)
         if (!_settings.HardwareDecoding) opts.Add("--avcodec-hw=none");
+#if DEBUG
+        // 시험용: VIDPLAY_LIBVLCOPTS="--opt1;--opt2" 로 libvlc 전역 옵션을 더해 본다
+        if (Environment.GetEnvironmentVariable("VIDPLAY_LIBVLCOPTS") is { Length: > 0 } extraGlobal)
+            opts.AddRange(extraGlobal.Split(';', StringSplitOptions.RemoveEmptyEntries));
+#endif
         _libVLC = new LibVLC(opts.ToArray());
         _libVLC.Log += (_, e) =>
         {
+#if DEBUG
+            if (e.Level < LogLevel.Warning && Environment.GetEnvironmentVariable("VIDPLAY_VLCLOGALL") != "1") return;
+#else
             if (e.Level < LogLevel.Warning) return;
+#endif
             // 소리 감시: 늦게 도착해 버려지는 소리 조각 수를 센다 (OnTick 에서 많으면 다시 맞춤)
             if (e.Message != null && e.Message.StartsWith("buffer too late", StringComparison.Ordinal))
                 Interlocked.Increment(ref _audioDrops);
 #if DEBUG
             // 개발용: libvlc 경고 · 오류를 trace.log 에 남긴다
-            Trace.WriteLine($"[vlc {e.Level}] {e.Module}: {e.Message}");
+            Trace.WriteLine($"[vlc {e.Level}] @{_ytClock.ElapsedMilliseconds} t={Volatile.Read(ref _lastVlcTime)} {e.Module}: {e.Message}");
 #endif
         };
         _mp = new MediaPlayer(_libVLC)
@@ -412,6 +421,7 @@ public partial class MainWindow
                 // 재생 지연을 짧게: 속도를 바꿀 때 소리 끊김이 지연 길이에 비례한다 (MainWindow.RateFade.cs)
                 // (네트워크 공유 폴더 \\서버\... 는 읽기가 느릴 수 있어 기본값 그대로)
                 if (!path.StartsWith(@"\\", StringComparison.Ordinal)) media.AddOption($":file-caching={LocalFileCachingMs}");
+                BeginStartFade();
                 _mp.Play(media);
             }
             if (Math.Abs(_rate - 1f) > 0.001f) _mp.SetRate(_rate);
@@ -736,11 +746,12 @@ public partial class MainWindow
         // 약 10초마다 이어보기 위치 저장 (타이머 간격이 바뀌어도 시간 기준으로)
         if (DateTime.UtcNow - _lastResumeSave >= TimeSpan.FromSeconds(10)) { _lastResumeSave = DateTime.UtcNow; SaveResume(); }
         _saveCounter++;
+        CheckStartFade();   // 시작할 때 소리를 0 에서 부드럽게 키움
         YtMarkProgress();
         PrefetchNextIfReady();   // 온라인 영상이 잘 흐르면 다음 영상 정보를 미리
 #if DEBUG
         // 개발용: 2초마다 재생 시각 · 버퍼링 여부를 남긴다 (끊김 측정)
-        if (_saveCounter % 25 == 0) Trace.WriteLine($"[play] t={_mp.Time} state={_mp.State} buffering={BufferBox.IsVisible} rate={_mp.Rate:0.##}");
+        if (_saveCounter % 25 == 0) Trace.WriteLine($"[play] t={_mp.Time} state={_mp.State} buffering={BufferBox.IsVisible} rate={_mp.Rate:0.##} vol={_mp.Volume}");
 #endif
     }
 

@@ -214,7 +214,8 @@ public partial class MainWindow
         _ytChoice = null;
         _ytCaption = null;
         _mp.Stop();
-        _relay?.Clear();   // 이전 영상의 중계 주소는 지운다
+        // 이전 영상의 중계 주소는 지운다 (이 영상 소리를 미리 준비해 둔 주소와 캐시는 남김)
+        _relay?.Clear(item.AudioRelayUrl is { } keepAudio ? new[] { keepAudio } : null);
 
         if (_ytMaxHeight < 0) { _ytMaxHeight = _settings.YouTubeMaxHeight; _ytAudioLang = _settings.YouTubeAudioLang; }
 
@@ -353,13 +354,55 @@ public partial class MainWindow
             if (item.IsYouTube && !string.IsNullOrEmpty(yt.HlsManifest))
             {
                 var lang = _ytAudioLang;
-                var hls = await MakeOneAudioHlsAsync(yt, lang);
+                var hls = await MakeOneAudioHlsAsync(yt, lang, item);
                 if (hls != null) { item.OneAudioHls = hls; item.OneAudioKey = yt.Id + "|" + (lang ?? ""); }
             }
             Trace.WriteLine($"[yt] prefetched next in {sw.ElapsedMilliseconds} ms");
         }
         catch (Exception ex) { Trace.WriteLine($"[yt] prefetch failed: {ex.Message}"); }   // 재생할 때 다시 받는다
         finally { item.Prefetch = null; }
+    }
+
+    /// <summary>
+    /// HLS 목록의 소리를 원본 소리 파일(m4a)의 fMP4 조각 목록으로 바꾼다 (FragmentedAudioHls 참고).
+    /// 유튜브 HLS 소리(packed AAC)는 libvlc 3 에서 첫 조각 → 둘째 조각으로 넘어갈 때(재생 3~9초) 0.12~0.14초가 끊기거나
+    /// 시작할 때 소리를 늘이고 줄여 잡음이 났다. m4a 앞부분(색인)을 받아 바이트 구간 목록을 만들고, 못 하면 원래 목록 그대로.
+    /// </summary>
+    /// <summary>
+    /// 소리 파일(m4a)을 중계기에 올리고 앞 블록(2MB, 약 2분 분량 · 색인 포함)을 미리 받아 색인을 읽는다.
+    /// libvlc 는 이 중계기 주소로 소리를 읽으므로 첫 조각을 메모리에서 바로 받는다 — 영상보다 소리가 늦게 와
+    /// 시작 0.3~0.4초가 버려지던 것을 막는다. 돌려주는 Url 은 중계기 주소. 실패하면 null (예전 HLS 소리로).
+    /// </summary>
+    private async Task<(string Url, Mp4Index Index)?> FetchAudioIndexAsync(YtVideo v, string? lang, PlayItem item)
+    {
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("VIDPLAY_PACKEDAUDIO") == "1") return null;   // 시험용: 예전 방식
+#endif
+        if (v.IsLive) return null;   // 실시간 방송은 이어진 소리 파일이 없다
+        try
+        {
+            var m4a = PickM4a(v, lang);
+            if (m4a == null) { Trace.WriteLine("[yt] continuous audio: no m4a"); return null; }
+            var local = Relay.Register(m4a.Url, v.UserAgent);
+            var head = await Relay.WarmAsync(local);
+            var index = head == null ? null : Mp4Index.Parse(head);
+            if (index == null) { Trace.WriteLine($"[yt] continuous audio: {(head == null ? "head fetch failed" : "no sidx")}"); return null; }
+            item.AudioRelayUrl = local;
+            Trace.WriteLine($"[yt] continuous audio: {m4a.Id} {m4a.ACodec} {m4a.Abr:0}k, {index.Segments.Count} segments (relay, head {head!.Length / 1024} KB)");
+            return (local, index);
+        }
+        catch (Exception ex) { Trace.WriteLine($"[yt] continuous audio failed: {ex.Message}"); return null; }   // 예전 방식(HLS 소리)으로
+    }
+
+    /// <summary>m4a(AAC) 소리 파일: 고른 언어(없으면 원래 음성), 음량 압축(DRC) 아닌 것, 비트레이트 높은 것.</summary>
+    private static YtFormat? PickM4a(YtVideo v, string? lang)
+    {
+        var m4a = v.Formats.Where(f => f.HasAudio && !f.HasVideo && !f.IsHls && !f.IsDrc && f.ACodec?.StartsWith("mp4a", StringComparison.Ordinal) == true).ToList();
+        if (m4a.Count == 0) return null;
+        IEnumerable<YtFormat> pick = !string.IsNullOrEmpty(lang) ? m4a.Where(f => Languages.Same(f.Language, lang)) : m4a.Where(f => f.IsOriginal);
+        if (!pick.Any()) pick = m4a.Where(f => !f.IsDubbed);
+        if (!pick.Any()) pick = m4a;
+        return pick.OrderByDescending(f => f.Abr).First();
     }
 
     /// <summary>온라인 스트림 버퍼(ms). 개발 빌드는 VIDPLAY_NETCACHE 로 바꿔 시험할 수 있다.</summary>
@@ -412,6 +455,14 @@ public partial class MainWindow
             bool refused = (_relay?.RefusedCount ?? 0) > refusedAtStart;
             if (!refused && DateTime.UtcNow - startedAt < TimeSpan.FromSeconds(8)) return;
             timer.Stop();
+            // HLS 인데 거절이 났다면 중계기로 넘기는 소리 파일(m4a) 쪽 → 이 영상은 예전 HLS 소리로 다시
+            if (refused && _lastStartHls && item?.AudioRelayUrl != null)
+            {
+                Trace.WriteLine("[yt] continuous audio refused -> HLS audio");
+                item.ContinuousAudioFailed = true; item.AudioRelayUrl = null; item.OneAudioKey = null;
+                StartStream(v, c, startAt, quietSeek: true);
+                return;
+            }
             if (refused && item != null) { RecoverFromRefusal(item, v); return; }
             var lower = YtPick.Qualities(v).FirstOrDefault(q => q.Height < c.Video.QualityHeight);
             if (lower == null) return;
@@ -476,19 +527,28 @@ public partial class MainWindow
     /// <summary>
     /// 유튜브 HLS 목록을 받아 HlsOneAudio.Clean 으로 고친 목록 파일을 만든다(음성 하나 · 자막 트랙 없음 · 같은 해상도는 H.264). 실패하면 null.
     /// </summary>
-    private static async Task<string?> MakeOneAudioHlsAsync(YtVideo v, string? lang)
+    private async Task<string?> MakeOneAudioHlsAsync(YtVideo v, string? lang, PlayItem item)
     {
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
             if (!string.IsNullOrEmpty(v.UserAgent)) http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", v.UserAgent);
+            var audioTask = item.ContinuousAudioFailed ? Task.FromResult<(string Url, Mp4Index Index)?>(null)
+                : FetchAudioIndexAsync(v, lang, item);   // 소리 파일 색인은 목록과 동시에 받는다 (시작이 늦어지지 않게)
             var master = await http.GetStringAsync(v.HlsManifest);
             var one = HlsOneAudio.Clean(master, lang, v.HlsManifest!);
             var dir = Path.Combine(Path.GetTempPath(), "VidPlay");
             Directory.CreateDirectory(dir);
             foreach (var old in Directory.EnumerateFiles(dir, "hls-*.m3u8"))
                 try { if (File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddHours(-6)) File.Delete(old); } catch { }
-            var path = Path.Combine(dir, $"hls-{Guid.NewGuid():N}.m3u8");
+            var id = Guid.NewGuid().ToString("N");
+            if (await audioTask is { } audio)
+            {
+                var audioPath = Path.Combine(dir, $"hls-{id}-audio.m3u8");
+                await File.WriteAllTextAsync(audioPath, FragmentedAudioHls.BuildPlaylist(audio.Url, audio.Index));
+                one = FragmentedAudioHls.PointAudioTo(one, new Uri(audioPath).AbsoluteUri);
+            }
+            var path = Path.Combine(dir, $"hls-{id}.m3u8");
             await File.WriteAllTextAsync(path, one);
             return path;
         }
@@ -516,7 +576,7 @@ public partial class MainWindow
             if (item.OneAudioKey == key && File.Exists(item.OneAudioHls)) oneAudio = item.OneAudioHls;
             else
             {
-                oneAudio = await MakeOneAudioHlsAsync(v, _ytAudioLang);
+                oneAudio = await MakeOneAudioHlsAsync(v, _ytAudioLang, item);
                 if (CurrentItem != item || _ytChoice != c) return;
                 if (oneAudio == null) item.HlsFailed = true;   // 못 만들면 예전처럼 따로 받는 방식으로
                 else { item.OneAudioHls = oneAudio; item.OneAudioKey = key; }
@@ -541,9 +601,20 @@ public partial class MainWindow
                 // HLS: 영상 · 소리가 한 묶음(짧은 조각)으로 온다 → libvlc 가 영상 · 소리를 스스로 맞추고 속도 제한도 없다.
                 // 화질은 '가장 높은 것'을 고르게 하고, 사용자가 화질을 정했으면 그 높이까지만.
                 src = oneAudio != null ? new Uri(oneAudio) : new Uri(v.HlsManifest!);
+#if DEBUG
+                if (Environment.GetEnvironmentVariable("VIDPLAY_RAWHLS") == "1") src = new Uri(v.HlsManifest!);   // 시험용: 고치지 않은 원래 목록
+#endif
                 opts.Add(":adaptive-logic=highest");
                 int maxH = HlsHeightLimit(v, AutoHeight(_ytMaxHeight));
                 if (maxH > 0) opts.Add(":adaptive-maxheight=" + maxH);
+                // 중간부터 열 때(이어보기 · 화질 바꾸기 · 다시 시도)는 처음부터 그 자리에서 시작하게 한다.
+                // 예전엔 0:00 부터 열었다가 길이를 안 뒤 옮겨서, 옮기기 전 잠깐 다른 곳(0:00)의 소리가 섞여 들렸다.
+                if (seekMs > 1000)
+                {
+                    opts.Add(":start-time=" + (seekMs / 1000.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+                    _pendingSeekMs = -1;
+                    if (!quietSeek) ShowToast("arrow-counter-clockwise", $"{MediaFormats.FormatTime(seekMs)}부터 이어서 재생");
+                }
             }
             else
             {
@@ -557,7 +628,13 @@ public partial class MainWindow
             _lastStartHls = UseHls(v); _streamStartedAt = DateTime.UtcNow;
             UpdateQualityBadge();
             Trace.WriteLine($"[yt] play {(UseHls(v) ? oneAudio != null ? "HLS(clean)" : "HLS" : "separate")} maxH={_ytMaxHeight} audio={_ytAudioLang} opts={string.Join(" ", opts.Where(o => !o.Contains("http")))}");
+#if DEBUG
+            // 시험용: VIDPLAY_VLCOPTS="opt1;opt2" 로 미디어 옵션을 더해 본다
+            if (Environment.GetEnvironmentVariable("VIDPLAY_VLCOPTS") is { Length: > 0 } extra)
+                opts.AddRange(extra.Split(';', StringSplitOptions.RemoveEmptyEntries));
+#endif
             YtMark("play called");
+            BeginStartFade();
             using (var media = new Media(_libVLC, src, opts.ToArray()))
                 _mp.Play(media);
             if (Math.Abs(_rate - 1f) > 0.001f) _mp.SetRate(_rate);

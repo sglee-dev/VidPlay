@@ -39,6 +39,10 @@ public sealed class PlayItem : INotifyPropertyChanged
     public string? OneAudioHls { get; set; }
     public string? OneAudioKey { get; set; }
     public bool YtFresh => Yt != null && DateTime.UtcNow - ResolvedAt < TimeSpan.FromHours(4);
+    /// <summary>이 영상의 소리(m4a)를 넘겨주는 중계기 주소. 이 영상을 틀 때 중계기를 비워도 이 주소와 캐시는 남긴다.</summary>
+    public string? AudioRelayUrl { get; set; }
+    /// <summary>이어진 소리 파일(m4a)을 유튜브가 거절했다 → 이 영상은 HLS 소리로.</summary>
+    public bool ContinuousAudioFailed { get; set; }
     /// <summary>앞 영상을 보는 동안 미리 받고 있는 정보(yt-dlp · HLS 목록). 끝나면 null.</summary>
     public Task? Prefetch { get; set; }
 

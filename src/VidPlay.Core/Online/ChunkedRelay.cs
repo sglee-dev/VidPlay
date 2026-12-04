@@ -54,13 +54,46 @@ public sealed class ChunkedRelay : IDisposable
         return $"http://127.0.0.1:{Port}/s/{id}";
     }
 
-    /// <summary>이전 영상의 주소들과 캐시를 지운다.</summary>
-    public void Clear()
+    /// <summary>
+    /// 이전 영상의 주소들과 캐시를 지운다. keep 에 든 주소(Register 가 돌려준 것)는 캐시와 함께 남긴다
+    /// — 앞 영상을 보는 동안 미리 준비한 다음 영상의 소리 주소 등.
+    /// </summary>
+    public void Clear(IEnumerable<string>? keep = null)
     {
-        _sources.Clear();
+        var keepIds = new HashSet<string>(keep?.Select(IdOf).OfType<string>() ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
+        foreach (var id in _sources.Keys) if (!keepIds.Contains(id)) _sources.TryRemove(id, out _);
         Interlocked.Exchange(ref _refused, 0);
-        _blocks.Clear();
-        lock (_lruLock) { _lru.Clear(); _cachedBytes = 0; }
+        lock (_lruLock)
+        {
+            foreach (var key in _blocks.Keys)
+            {
+                if (keepIds.Contains(key.Id)) continue;
+                if (_blocks.TryRemove(key, out var gone) && gone.IsValueCreated && gone.Value.IsCompletedSuccessfully && gone.Value.Result is { } b)
+                    _cachedBytes -= b.Length;
+            }
+            for (var n = _lru.First; n != null;) { var next = n.Next; if (!keepIds.Contains(n.Value.Id)) _lru.Remove(n); n = next; }
+            if (keepIds.Count == 0) _cachedBytes = 0;
+        }
+    }
+
+    /// <summary>Register 가 돌려준 주소에서 id 를 꺼낸다 (다른 주소면 null).</summary>
+    private string? IdOf(string localUrl)
+    {
+        var prefix = $"http://127.0.0.1:{Port}/s/";
+        return localUrl.StartsWith(prefix, StringComparison.Ordinal) ? localUrl[prefix.Length..] : null;
+    }
+
+    /// <summary>앞부분 블록(0번)을 미리 받아 둔다 — 재생 시작 때 libvlc 가 기다리지 않게. 실패해도 조용히.</summary>
+    public async Task<byte[]?> WarmAsync(string localUrl)
+    {
+        if (IdOf(localUrl) is not { } id || !_sources.TryGetValue(id, out var src)) return null;
+        try
+        {
+            long total = src.Length ?? await ProbeLength(src).ConfigureAwait(false);
+            if (total <= 0) return null;
+            return await GetBlock(id, src, 0, total).ConfigureAwait(false);
+        }
+        catch { return null; }
     }
 
     /// <summary>googlevideo 주소의 clen(전체 크기) 값. 없으면 null.</summary>

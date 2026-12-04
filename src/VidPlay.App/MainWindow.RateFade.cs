@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using LibVLCSharp.Shared;
 
 namespace VidPlay.App;
 
@@ -83,6 +84,45 @@ public partial class MainWindow
             done?.Invoke();
         };
         t.Start();
+    }
+
+    // ---------- 시작할 때 소리 부드럽게 ----------
+    private bool _startFadePending;
+    private long _startFadeFrom;
+
+    /// <summary>
+    /// 재생을 시작하기 직전: 소리를 0 으로 두고, 재생이 실제로 흐르기 시작하면(OnTick → CheckStartFade) 0.25초에 걸쳐 키운다.
+    /// 소리가 나오는 순간 장치가 큰 소리로 시작했다가 볼륨이 적용되거나, 첫 소리 조각이 0 이 아닌 값에서 시작하면 '칙' 하고 튀었다.
+    /// </summary>
+    private void BeginStartFade()
+    {
+        _fadeGen++;
+        _fadeTimer?.Stop();
+        _fadeTimer = null;
+        _rateGain = 0;
+        _startFadePending = true;
+        _startFadeFrom = -1;
+        ApplyAudioState();
+    }
+
+    /// <summary>OnTick 에서: 재생 위치가 처음 움직이면 소리를 키운다. 멈춘 채 끝났으면(오류 등) 바로 원래대로.</summary>
+    private void CheckStartFade()
+    {
+        if (!_startFadePending) return;
+        var st = _mp.State;
+        if (st is VLCState.Stopped or VLCState.Ended or VLCState.Error || !_hasMedia)
+        {
+            _startFadePending = false;
+            if (_fadeTimer == null) { _rateGain = 1; ApplyAudioState(); }
+            return;
+        }
+        if (st != VLCState.Playing) return;
+        long t = _mp.Time;
+        if (_startFadeFrom < 0) { _startFadeFrom = t; return; }   // 처음 본 위치에서 한 번 더 움직이면
+        if (t <= _startFadeFrom) return;
+        _startFadePending = false;
+        if (_fadeTimer == null)
+            FadeGain(1, 250, () => System.Diagnostics.Trace.WriteLine($"[audio] start fade-in done at t={_mp.Time} volume={_mp.Volume}"));
     }
 
     /// <summary>속도를 바꾼 직후 3초 동안은 버려진 소리를 '소리 밀림'으로 보지 않는다 (속도 전환 때 생기는 정상 현상).</summary>

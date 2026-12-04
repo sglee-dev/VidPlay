@@ -85,6 +85,27 @@ public class ChunkedRelayTests
         Assert.Equal(3, upstreamRanges.Count);
         Assert.Equal(data.Length, relay.CachedBytes);
 
+        // 다음 영상용으로 남길 주소: Clear(keep) 뒤에도 그 주소와 캐시는 살아 있다
+        var url2 = relay.Register($"http://127.0.0.1:{port}/file2?clen={data.Length}", "UA/1");
+        var warm = await relay.WarmAsync(url2);                 // 앞 블록 미리 받기
+        Assert.NotNull(warm);
+        Assert.Equal(4, upstreamRanges.Count);
+        relay.Clear(new[] { url2 });
+        Assert.Equal(ChunkedRelay.ChunkSize, relay.CachedBytes);   // url 의 캐시는 지워지고 url2 의 앞 블록만
+        using (var r2 = new HttpRequestMessage(HttpMethod.Get, url2))
+        {
+            r2.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 999);
+            using var resp2 = await http.SendAsync(r2);
+            Assert.Equal(HttpStatusCode.PartialContent, resp2.StatusCode);
+            Assert.Equal(data.AsSpan(0, 1000).ToArray(), await resp2.Content.ReadAsByteArrayAsync());
+        }
+        lock (upstreamRanges)   // 앞 블록은 캐시에서 줌 — 다시 받지 않는다 (뒤 블록 미리 받기 요청만 생길 수 있다)
+            Assert.DoesNotContain(upstreamRanges.Skip(4), r => r.StartsWith("bytes=0-", StringComparison.Ordinal));
+        relay.Clear();
+        Assert.Equal(0, relay.CachedBytes);
+        var gone = await http.GetAsync(url);
+        Assert.False(gone.IsSuccessStatusCode);                   // 지운 주소는 더 이상 없음
+
         listener.Stop();
     }
 

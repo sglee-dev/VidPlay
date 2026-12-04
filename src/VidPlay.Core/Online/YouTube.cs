@@ -138,6 +138,8 @@ public sealed record YtVideo(
 {
     /// <summary>유튜브 HLS 목록 주소(영상 · 소리를 한 묶음으로, 짧은 조각으로 보냄). 있으면 이걸로 재생한다.</summary>
     public string? HlsManifest { get; init; }
+    /// <summary>스트림을 받을 때 보내야 하는 Referer (유튜브 말고 일부 사이트).</summary>
+    public string? Referer { get; init; }
 }
 
 /// <summary>실제로 재생할 영상 + (따로 오는) 소리.</summary>
@@ -152,7 +154,7 @@ public static class YtParser
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object) return null;
 
-        string? ua = null, hls = null;
+        string? ua = null, hls = null, referer = null;
         var formats = new List<YtFormat>();
         if (root.TryGetProperty("formats", out var fs) && fs.ValueKind == JsonValueKind.Array)
         {
@@ -166,8 +168,11 @@ public static class YtParser
                     Str(f, "format_id") ?? "", url, proto, Str(f, "vcodec"), Str(f, "acodec"),
                     Int(f, "width"), Int(f, "height"), Num(f, "fps"), Num(f, "tbr"), Num(f, "abr"),
                     Str(f, "language"), Int(f, "language_preference"), Str(f, "format_note")));
-                if (ua == null && f.TryGetProperty("http_headers", out var hh) && hh.ValueKind == JsonValueKind.Object)
-                    ua = Str(hh, "User-Agent");
+                if (f.TryGetProperty("http_headers", out var hh) && hh.ValueKind == JsonValueKind.Object)
+                {
+                    ua ??= Str(hh, "User-Agent");
+                    referer ??= Str(hh, "Referer");   // 유튜브 말고 일부 사이트는 Referer 가 있어야 스트림을 준다
+                }
             }
         }
         // formats 가 없고 주소 하나만 있는 경우
@@ -183,7 +188,7 @@ public static class YtParser
         return new YtVideo(
             Str(root, "id") ?? "", Str(root, "title") ?? "YouTube", Num(root, "duration"),
             root.TryGetProperty("is_live", out var l) && l.ValueKind == JsonValueKind.True,
-            Str(root, "language"), Str(root, "uploader") ?? Str(root, "channel"), ua, formats, captions) { HlsManifest = hls };
+            Str(root, "language"), Str(root, "uploader") ?? Str(root, "channel"), ua, formats, captions) { HlsManifest = hls, Referer = referer };
     }
 
     private static void ReadCaptions(JsonElement root, string prop, bool auto, List<YtCaption> list)
@@ -424,7 +429,6 @@ public static class YtCaptionParser
 
 /// <summary>
 /// yt-dlp(공개 프로그램)로 유튜브 영상의 실제 스트림 주소를 얻는다.
-/// 스트림을 바로 libvlc 로 재생하므로 유튜브 광고는 처음부터 받지 않는다.
 /// yt-dlp.exe 는 처음 쓸 때 공식 GitHub 릴리스에서 받아 %LOCALAPPDATA%\VidPlay\tools 에 둔다.
 /// </summary>
 public static class YtDlp
@@ -520,8 +524,14 @@ public static class YtDlp
     public static string ErrorMessage(string stderr)
     {
         var line = stderr.Split('\n').Select(s => s.Trim()).LastOrDefault(s => s.StartsWith("ERROR:", StringComparison.Ordinal));
-        if (line == null) return "유튜브 영상 정보를 가져오지 못했습니다";
+        if (line == null) return "영상 정보를 가져오지 못했습니다";
         line = Regex.Replace(line, @"^ERROR:\s*(\[[^\]]+\]\s*)?([A-Za-z0-9_-]{11}:\s*)?", "");
+        // 유튜브 말고 다른 사이트에서 흔한 것
+        if (line.Contains("Unsupported URL", StringComparison.OrdinalIgnoreCase)) return "지원하지 않는 형식입니다";
+        if (line.Contains("logged-in", StringComparison.OrdinalIgnoreCase) || line.Contains("login required", StringComparison.OrdinalIgnoreCase)
+            || line.Contains("--cookies", StringComparison.Ordinal))
+            return "로그인이 필요한 영상이라 재생할 수 없습니다";
+        if (line.Contains("DRM", StringComparison.Ordinal)) return "복제 방지(DRM)가 걸린 영상이라 재생할 수 없습니다";
         if (line.Contains("Private video", StringComparison.OrdinalIgnoreCase)) return "비공개 영상입니다";
         if (line.Contains("Sign in to confirm your age", StringComparison.OrdinalIgnoreCase)) return "나이 확인이 필요한 영상이라 재생할 수 없습니다";
         if (line.Contains("members-only", StringComparison.OrdinalIgnoreCase)) return "회원 전용 영상입니다";

@@ -33,6 +33,8 @@ public partial class MainWindow : Window
         _nav[NavSettings] = (PageSettings, "설정");
         _nav[NavAbout] = (PageAbout, "정보");
         foreach (var b in _nav.Keys) b.Click += (s, _) => Navigate((Button)s!);
+        NavBrowser.Click += (_, _) => OpenBrowser();
+        Closing += (_, _) => _browser?.Close();
 
         ThemeButton.Click += (_, _) => ToggleTheme();
         ActualThemeVariantChanged += (_, _) => UpdateThemeIcon();
@@ -43,8 +45,10 @@ public partial class MainWindow : Window
         UpdateThemeIcon();
 
         var ver = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
-        VersionText.Text = "버전 " + ver.Split('+')[0];
-        CurrentVersionText.Text = ver.Split('+')[0];
+        SetWindowTitle(null);
+        VersionBadgeText.Text = AppVersion.Label;
+        VersionText.Text = AppVersion.Label;
+        CurrentVersionText.Text = AppVersion.Label;
         UpdateChecker.TryParseVersion(ver, out _currentVersion);
         UpdateBadge.Click += (_, _) => Navigate(NavSettings);
         CheckUpdateButton.Click += async (_, _) => await CheckForUpdateAsync(silent: false);
@@ -55,6 +59,24 @@ public partial class MainWindow : Window
 
         // 창이 화면에 뜬 뒤에 확인해야 업데이트 창을 이 창 위에 띄울 수 있다.
         if (_settings.AutoCheckUpdates) Opened += (_, _) => _ = CheckForUpdateAsync(silent: true);
+    }
+
+    // ---------- 미니 브라우저 ----------
+    private BrowserWindow? _browser;
+
+    /// <summary>미니 브라우저 창을 연다. 이미 열려 있으면 앞으로 가져온다.</summary>
+    private void OpenBrowser()
+    {
+        if (_browser is { } b)
+        {
+            if (b.WindowState == WindowState.Minimized) b.WindowState = WindowState.Normal;
+            b.Activate();
+            return;
+        }
+        _browser = new BrowserWindow(_settings, SaveSettings);
+        _browser.SetVideoHandler(PlayFromBrowser);   // 브라우저에서 누른 동영상 링크는 여기서 재생
+        _browser.Closed += (_, _) => _browser = null;
+        _browser.Show();
     }
 
     // ---------- 네비게이션 ----------
@@ -139,9 +161,10 @@ public partial class MainWindow : Window
     private void LoadSettingsToUi()
     {
         ThemeCombo.SelectedIndex = Math.Clamp(_settings.Theme, 0, 2);
-        ShowQueueCheck.IsChecked = _settings.ShowQueue;
         ResumeCheck.IsChecked = _settings.ResumePlayback;
         SaveRecentCheck.IsChecked = _settings.SaveRecent;
+        KeepPlaylistCheck.IsChecked = _settings.KeepPlaylist;
+        KeepUrlListCheck.IsChecked = _settings.KeepUrlList;
         AutoNextCheck.IsChecked = _settings.AutoPlayNext;
         AutoFolderCheck.IsChecked = _settings.AutoQueueFolder;
         SeekCombo.SelectedIndex = Math.Max(0, Array.IndexOf(SeekChoices, _settings.SeekSeconds));
@@ -174,8 +197,9 @@ public partial class MainWindow : Window
             ApplyTheme();
             SaveSettings();
         };
-        ShowQueueCheck.IsCheckedChanged += (_, _) => { _settings.ShowQueue = ShowQueueCheck.IsChecked == true; UpdateChrome(); SaveSettings(); };
-        ResumeCheck.IsCheckedChanged += (_, _) => { _settings.ResumePlayback = ResumeCheck.IsChecked == true; SaveSettings(); };
+        KeepPlaylistCheck.IsCheckedChanged += (_, _) => { _settings.KeepPlaylist = KeepPlaylistCheck.IsChecked == true; SaveSettings(); };
+        KeepUrlListCheck.IsCheckedChanged += (_, _) => { _settings.KeepUrlList = KeepUrlListCheck.IsChecked == true; SaveSettings(); };
+        ResumeCheck.IsCheckedChanged +=(_, _) => { _settings.ResumePlayback = ResumeCheck.IsChecked == true; SaveSettings(); };
         SaveRecentCheck.IsCheckedChanged += (_, _) =>
         {
             _settings.SaveRecent = SaveRecentCheck.IsChecked == true;
@@ -238,7 +262,15 @@ public partial class MainWindow : Window
         BrowseShotButton.Click += async (_, _) => await BrowseShotFolderAsync();
     }
 
-    private void SaveSettings() { if (!_loading) _settings.Save(); }
+    // 설정 저장은 1초 모아서 한 번에 (휠로 볼륨을 여러 번 바꿔도 파일은 한 번만 씀). 끌 때는 ShutdownPlayer 가 바로 저장한다.
+    private DispatcherTimer? _saveTimer;
+    private void SaveSettings()
+    {
+        if (_loading) return;
+        _saveTimer ??= new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => { _saveTimer!.Stop(); _settings.Save(); });
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
 
     private async Task BrowseShotFolderAsync()
     {
@@ -267,8 +299,8 @@ public partial class MainWindow : Window
             (", / .", "한 프레임 뒤로 · 앞으로 (일시정지 중)"),
             ("Shift+< / Shift+>", "재생 속도 느리게 · 빠르게"),
             ("Shift+N / Shift+P", "다음 · 이전 영상"),
-            ("P  ·  Q  ·  Ctrl+O", "스크린샷  ·  대기열 보이기  ·  파일 열기"),
-            ("Ctrl+V / Ctrl+Shift+V", "유튜브 링크 재생 · 대기열에 추가"),
+            ("P  ·  Q  ·  Ctrl+O", "스크린샷  ·  플레이리스트 보이기  ·  파일 열기"),
+            ("Ctrl+V / Ctrl+Shift+V", "동영상 링크 재생 · 플레이리스트에 추가"),
         };
         while (KeyGrid.RowDefinitions.Count < rows.Length) KeyGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         for (int i = 0; i < rows.Length; i++)
@@ -301,13 +333,13 @@ public partial class MainWindow : Window
         try
         {
             var rel = await UpdateChecker.FetchLatestAsync(Http);
-            if (rel != null && UpdateChecker.IsNewer(rel.Version, _currentVersion))
+            if (rel != null && UpdateChecker.IsNewer(rel.Version, _currentVersion, AppVersion.IsDev))
             {
                 found = rel;
                 _update = rel;
                 UpdateBadge.Content = $"새 버전 {rel.Tag}";
                 UpdateBadge.IsVisible = true;
-                UpdateStatus.Text = $"새 버전 {rel.Tag} 이(가) 있습니다. (현재 {_currentVersion.ToString(3)})";
+                UpdateStatus.Text = $"새 버전 {rel.Tag} 이(가) 있습니다. (현재 {AppVersion.Label})";
                 InstallUpdateButton.Content = "업데이트 창 열기";
                 InstallUpdateButton.IsVisible = true;
             }
@@ -336,5 +368,21 @@ public partial class MainWindow : Window
         var w = new UpdateWindow(rel, _currentVersion, Http, offerSkip);
         await w.ShowDialog(this);
         if (w.Skipped) { _settings.SkippedVersion = rel.Tag; SaveSettings(); }
+    }
+}
+
+public partial class MainWindow
+{
+    private const string AppName = "영상플레이어";
+
+    /// <summary>
+    /// 창 제목. 작업 표시줄에는 "영상 제목 - 영상플레이어 Ver 0.1.1 (Build 20)",
+    /// 창 맨 위 제목 줄에는 "영상플레이어 [Ver 0.1.1 · Build 20] 영상 제목" 순서 (제목은 버전 표 오른쪽).
+    /// </summary>
+    private void SetWindowTitle(string? videoTitle)
+    {
+        bool none = string.IsNullOrWhiteSpace(videoTitle);
+        Title = (none ? AppName : $"{videoTitle} - {AppName}") + " " + AppVersion.Short;
+        TitleText.Text = none ? "" : videoTitle;
     }
 }

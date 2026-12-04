@@ -1,7 +1,12 @@
 <Project>
   <PropertyGroup>
-    <!-- 버전의 단일 출처. 릴리스 시 이 값만 올린다. -->
-    <Version>0.1.0</Version>
+    <!--
+      버전의 단일 출처. 다음에 낼 정식 버전 번호만 여기 적는다.
+      - 개발 빌드: 0.1.1-dev.<빌드 번호>   (빌드 번호 = git 커밋 수. 같은 소스면 어느 PC 에서 빌드해도 같은 번호)
+      - 정식 빌드: 지금 커밋에 v0.1.1 태그가 있으면 0.1.1  (태그 push 로 GitHub Actions 가 만드는 릴리스)
+      번호는 아래 VidPlayVersion 타깃이 빌드할 때 붙인다.
+    -->
+    <VersionPrefix>0.1.2</VersionPrefix>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -9,4 +14,32 @@
     <Company>VidPlay</Company>
     <Product>VidPlay</Product>
   </PropertyGroup>
+
+  <!-- 빌드 번호 붙이기: git 이 없거나 저장소가 아니면 빌드 번호 0 -->
+  <Target Name="VidPlayVersion" BeforeTargets="GetAssemblyVersion" Condition="'$(VidPlayVersionDone)' != 'true'">
+    <Exec Command="git rev-list --count HEAD 2&gt;nul" WorkingDirectory="$(MSBuildThisFileDirectory)" ConsoleToMSBuild="true"
+          IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" EchoOff="true"
+          StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_VidPlayCount" />
+      <Output TaskParameter="ExitCode" PropertyName="_VidPlayCountExit" />
+    </Exec>
+    <Exec Command="git tag --points-at HEAD 2&gt;nul" WorkingDirectory="$(MSBuildThisFileDirectory)" ConsoleToMSBuild="true"
+          IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" EchoOff="true"
+          StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_VidPlayTags" />
+      <Output TaskParameter="ExitCode" PropertyName="_VidPlayTagsExit" />
+    </Exec>
+    <PropertyGroup>
+      <VidPlayBuildNumber Condition="'$(VidPlayBuildNumber)' == '' and '$(_VidPlayCountExit)' == '0'">$(_VidPlayCount.Trim())</VidPlayBuildNumber>
+      <VidPlayBuildNumber Condition="'$(VidPlayBuildNumber)' == ''">0</VidPlayBuildNumber>
+      <VidPlayIsRelease Condition="'$(VidPlayIsRelease)' == '' and '$(_VidPlayTagsExit)' == '0' and $([System.String]::Copy(';$(_VidPlayTags);').Contains(';v$(VersionPrefix);'))">true</VidPlayIsRelease>
+      <Version Condition="'$(VidPlayIsRelease)' == 'true'">$(VersionPrefix)</Version>
+      <Version Condition="'$(VidPlayIsRelease)' != 'true'">$(VersionPrefix)-dev.$(VidPlayBuildNumber)</Version>
+      <InformationalVersion>$(Version)</InformationalVersion>
+      <AssemblyVersion>$(VersionPrefix).0</AssemblyVersion>
+      <FileVersion>$(VersionPrefix).$(VidPlayBuildNumber)</FileVersion>
+      <VidPlayVersionDone>true</VidPlayVersionDone>
+    </PropertyGroup>
+    <Message Importance="high" Text="VidPlay 버전: $(Version)" Condition="'$(MSBuildProjectName)' == 'VidPlay.App'" />
+  </Target>
 </Project>

@@ -1,0 +1,189 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:VidPlay.App"
+        x:Class="VidPlay.App.BrowserWindow"
+        x:DataType="local:BrowserWindow"
+        Title="미니 브라우저"
+        Icon="avares://VidPlay/assets/app.ico"
+        Width="980" Height="640" MinWidth="520" MinHeight="340"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="32"
+        Background="{DynamicResource BgBrush}"
+        FontFamily="Malgun Gothic, Segoe UI"
+        DragDrop.AllowDrop="True">
+
+  <Window.Styles>
+    <!-- URL 리스트: 고른 줄은 왼쪽 강조 막대 + 굵은 제목 + 테두리 -->
+    <Style Selector="ListBox#UrlList ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="ListBox#UrlList ListBoxItem Border.selbar">
+      <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="ListBox#UrlList ListBoxItem:selected Border.selbar">
+      <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="ListBox#UrlList ListBoxItem:selected TextBlock.urltitle">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="32,Auto,Auto,*">
+
+    <!-- ===== 창 제목 줄 (버튼 말고는 마우스를 통과시켜 창을 끌어 옮길 수 있게) ===== -->
+    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,140">
+      <Border Grid.ColumnSpan="4" Background="{DynamicResource SidebarBrush}" IsHitTestVisible="False"/>
+      <local:PhIcon Kind="globe" Width="16" Height="16" Margin="12,0,8,0" Foreground="{StaticResource AccentBrush}" IsHitTestVisible="False"/>
+      <!-- 영상플레이어 창과 같은 순서: 미니 브라우저 · 버전 표 · 지금 페이지 제목 (제목이 길면 제목만 줄인다) -->
+      <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto,*" IsHitTestVisible="False">
+        <TextBlock Text="미니 브라우저" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+        <Border Grid.Column="1" Margin="8,0,0,0" Padding="7,1,7,2" CornerRadius="9" VerticalAlignment="Center"
+                Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1">
+          <TextBlock x:Name="VersionBadgeText" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
+        </Border>
+        <TextBlock Grid.Column="2" x:Name="TitleText" Margin="10,0,8,0" FontSize="12" VerticalAlignment="Center"
+                   Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+      </Grid>
+      <Button Grid.Column="2" x:Name="PinButton" Classes="tbtn" ToolTip.Tip="항상 위에 두기">
+        <local:PhIcon x:Name="PinIcon" Kind="push-pin" Width="16" Height="16" Foreground="{DynamicResource TextBrush}"/>
+      </Button>
+    </Grid>
+
+    <!-- ===== 주소 줄 ===== -->
+    <Border Grid.Row="1" Background="{DynamicResource TopBarBrush}" BorderBrush="{DynamicResource BorderSoftBrush}"
+            BorderThickness="0,0,0,1" Padding="8,6">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+        <Button Grid.Column="0" x:Name="BackButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="뒤로 (Alt+←)" IsEnabled="False">
+          <local:PhIcon Classes="ico" Width="18" Height="18" Kind="arrow-left"/>
+        </Button>
+        <Button Grid.Column="1" x:Name="ForwardButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="앞으로 (Alt+→)" IsEnabled="False">
+          <local:PhIcon Classes="ico" Width="18" Height="18" Kind="arrow-right"/>
+        </Button>
+        <Button Grid.Column="2" x:Name="ReloadButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="새로 고침 (F5)">
+          <local:PhIcon x:Name="ReloadIcon" Classes="ico" Width="18" Height="18" Kind="arrow-clockwise"/>
+        </Button>
+        <Button Grid.Column="3" x:Name="HomeButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="첫 페이지">
+          <local:PhIcon Classes="ico" Width="18" Height="18" Kind="house"/>
+        </Button>
+        <TextBox Grid.Column="4" x:Name="AddressBox" Margin="6,0" VerticalContentAlignment="Center" MinHeight="34"
+                 CornerRadius="17" Padding="14,0" Watermark="주소를 입력하거나 검색하세요 (Ctrl+L)"/>
+        <Button Grid.Column="5" x:Name="ShieldButton" Classes="iconbtn" Width="34" Height="34">
+          <local:PhIcon x:Name="ShieldIcon" Classes="ico" Width="20" Height="20" Kind="shield-check-fill"/>
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedRight">
+              <MenuItem x:Name="ShieldToggleItem" Header="팝업 · 추적 차단 끄기"/>
+              <MenuItem x:Name="UBlockInstallItem" Header="uBlock Origin Lite 받기 (더 강한 차단)"/>
+              <MenuItem x:Name="UBlockUpdateItem" Header="uBlock Origin Lite 새 버전 확인"/>
+              <Separator/>
+              <MenuItem x:Name="ShieldInfoItem" Header="" IsEnabled="False"/>
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+      </Grid>
+    </Border>
+
+    <!-- ===== 알림 줄 (막은 팝업, 받는 중 등) ===== -->
+    <Border Grid.Row="2" x:Name="InfoBar" IsVisible="False" Background="{DynamicResource SurfaceAltBrush}"
+            BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,0,0,1" Padding="12,6">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+        <local:PhIcon x:Name="InfoIcon" Classes="ico" Width="18" Height="18" Kind="shield-check" Margin="0,0,8,0"
+                      Foreground="{StaticResource AccentBrush}"/>
+        <TextBlock Grid.Column="1" x:Name="InfoText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                   Foreground="{DynamicResource TextBrush}"/>
+        <Button Grid.Column="2" x:Name="InfoAction1" Classes="ghost" Padding="10,4" Margin="8,0,0,0" IsVisible="False"/>
+        <Button Grid.Column="3" x:Name="InfoAction2" Classes="ghost" Padding="10,4" Margin="6,0,0,0" IsVisible="False"/>
+        <Button Grid.Column="4" x:Name="InfoClose" Classes="iconbtn" Width="28" Height="28" Margin="6,0,0,0" ToolTip.Tip="닫기">
+          <local:PhIcon Classes="ico" Width="14" Height="14" Kind="x"/>
+        </Button>
+      </Grid>
+    </Border>
+
+    <!-- ===== 웹 화면 | URL 리스트 ===== -->
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
+      <Grid>
+        <local:WebView2Host x:Name="Web"/>
+        <StackPanel x:Name="WebError" IsVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" Margin="24">
+          <local:PhIcon Kind="globe" Width="48" Height="48" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center"/>
+          <TextBlock x:Name="WebErrorText" Classes="muted" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"/>
+        </StackPanel>
+      </Grid>
+
+      <!-- URL 리스트를 접었을 때 오른쪽에 남는 얇은 막대 (누르면 다시 펼침) -->
+      <Border x:Name="UrlStrip" Grid.Column="1" Width="40" IsVisible="False" Background="{DynamicResource SidebarBrush}"
+              BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1,0,0,0">
+        <StackPanel Margin="0,12,0,0" Spacing="8" HorizontalAlignment="Center">
+          <Button x:Name="UrlExpandButton" Classes="iconbtn" Width="32" Height="32" ToolTip.Tip="URL 리스트 펼치기">
+            <local:PhIcon Classes="ico" Kind="cd:triangle-outline-left" Width="18" Height="18"/>
+          </Button>
+          <TextBlock x:Name="UrlStripCount" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
+        </StackPanel>
+      </Border>
+
+      <Border x:Name="UrlPanel" Grid.Column="1" Width="300" Background="{DynamicResource SidebarBrush}"
+              BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1,0,0,0">
+        <DockPanel Margin="12">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="4,0,0,10">
+            <TextBlock x:Name="UrlTitle" Classes="h2" Text="URL 리스트" VerticalAlignment="Center"/>
+            <Button Grid.Column="3" x:Name="UrlMenuButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="저장 · 불러오기">
+              <local:PhIcon Classes="ico" Kind="cd:kebab-vertical" Width="18" Height="18"/>
+              <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                  <MenuItem x:Name="UrlSaveItem" Header="파일로 저장…" InputGesture="Ctrl+S">
+                    <MenuItem.Icon><local:PhIcon Kind="cd:save" Width="16" Height="16"/></MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem x:Name="UrlOpenItem" Header="파일에서 불러오기…" InputGesture="Ctrl+O">
+                    <MenuItem.Icon><local:PhIcon Kind="cd:folder-opened" Width="16" Height="16"/></MenuItem.Icon>
+                  </MenuItem>
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
+            <Button Grid.Column="4" x:Name="UrlCollapseButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="URL 리스트 접기">
+              <local:PhIcon Classes="ico" Kind="cd:triangle-outline-right" Width="18" Height="18"/>
+            </Button>
+            <Button Grid.Column="1" x:Name="UrlPasteButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="복사한 주소 붙여 넣기 (Ctrl+V)">
+              <local:PhIcon Classes="ico" Kind="cd:clippy" Width="18" Height="18"/>
+            </Button>
+            <Button Grid.Column="2" x:Name="UrlAddButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="지금 보는 페이지 추가">
+              <local:PhIcon Classes="ico" Kind="cd:add" Width="18" Height="18"/>
+            </Button>
+          </Grid>
+          <Button DockPanel.Dock="Bottom" x:Name="UrlClearButton" Classes="ghost" Content="URL 리스트 비우기" HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center" Margin="0,10,0,0"/>
+          <Grid>
+            <Border x:Name="UrlDropHint" CornerRadius="12" BorderThickness="2" BorderBrush="{DynamicResource BorderSoftBrush}"
+                    Background="Transparent" Margin="0,4" Padding="16,24" VerticalAlignment="Top">
+              <StackPanel Spacing="8">
+                <local:PhIcon Kind="cd:link" Width="32" Height="32" HorizontalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center"
+                           Text="URL 이나 파일(txt · html · 문서 등)을&#10;여기로 끌어다 놓거나 Ctrl+V 로 붙여 넣으세요"/>
+              </StackPanel>
+            </Border>
+            <ListBox x:Name="UrlList" Classes="plist" Background="Transparent" Padding="0">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="local:BrowserUrlItem">
+                  <Grid ColumnDefinitions="Auto,Auto,*,Auto" Background="Transparent" Opacity="{Binding RowOpacity}">
+                    <Border Classes="selbar" Width="3" Height="28" CornerRadius="2" Margin="-4,0,8,0"
+                            Background="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                    <local:PhIcon Grid.Column="1" Classes="ico rowico" Width="18" Height="18" Kind="{Binding Icon}" Margin="0,0,10,0"/>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                      <TextBlock Classes="urltitle" Text="{Binding Display}" TextTrimming="CharacterEllipsis"
+                                 ToolTip.Tip="{Binding Url}"/>
+                      <TextBlock Classes="muted" FontSize="11" Text="{Binding Sub}" TextTrimming="CharacterEllipsis"
+                                 IsVisible="{Binding Sub, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                    <Button Grid.Column="3" Classes="iconbtn" Width="28" Height="28" Tag="{Binding}"
+                            Click="OnUrlRemoveClick" ToolTip.Tip="URL 리스트에서 제거">
+                      <local:PhIcon Classes="ico" Width="16" Height="16" Kind="cd:close"/>
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

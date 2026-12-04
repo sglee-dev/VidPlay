@@ -36,8 +36,21 @@ VidPlay 배포본(설치 파일, 게시 폴더)에는 아래 구성 요소가 �
 | System.IO.Pipelines | 8.0.0 | MIT | https://github.com/dotnet/runtime |
 | .NET 8 런타임 (self-contained 로 포함) | 8.0 | MIT | https://github.com/dotnet/runtime |
 | Phosphor Icons (`@phosphor-icons/core`, 아이콘 경로를 코드로 포함) | 2.1.1 | MIT | https://github.com/phosphor-icons/core |
+| Codicons (`@vscode/codicons`, 일부 아이콘 경로를 코드로 포함, 접기 · 펴기 삼각형은 이를 본떠 새로 그림) | 0.0.36 | CC BY 4.0 (© Microsoft Corporation) | https://github.com/microsoft/vscode-codicons |
 
 빌드에만 쓰이고 배포본에 들어가지 않는 것: Avalonia.BuildServices, xUnit 등 테스트 패키지, Inno Setup.
+
+## 미니 브라우저
+
+| 구성 요소 | 버전 | 라이선스 | 소스 |
+|---|---|---|---|
+| Microsoft.Web.WebView2 SDK (`Microsoft.Web.WebView2.Core.dll`, `WebView2Loader.dll`) | 1.0.4370.26 | BSD-3-Clause | https://www.nuget.org/packages/Microsoft.Web.WebView2 |
+
+- 웹 화면은 윈도우에 설치된 **Microsoft Edge WebView2 런타임**이 그립니다. 런타임은 VidPlay 배포본에 들어 있지 않으며 Microsoft 의 라이선스를 따릅니다.
+- **uBlock Origin Lite** (GPL-3.0, https://github.com/uBlockOrigin/uBOL-home) 는 배포본에 **들어 있지 않습니다.**
+  미니 브라우저를 처음 열 때 사용자가 동의하면 위 저장소의 공식 Release 에서 원본 그대로 받아
+  `%LOCALAPPDATA%\VidPlay\tools\ubol\` 에 두고 WebView2 확장 기능으로 불러옵니다(하루 한 번 새 버전 확인).
+  VidPlay 는 이 확장 기능을 수정하지 않으며, 별도의 프로그램으로 실행됩니다.
 
 ## 문서의 영상
 

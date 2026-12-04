@@ -18,6 +18,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0   # 빌드 번호(커밋 수)와 태그를 알려면 기록 전체가 필요하다
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -33,9 +35,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.VersionPrefix
           $tag = '${{ github.ref_name }}'.TrimStart('v')
-          if ($version -ne $tag) { throw "태그($tag)와 Directory.Build.props 의 Version($version)이 다릅니다." }
+          if ($version -ne $tag) { throw "태그($tag)와 Directory.Build.props 의 VersionPrefix($version)가 다릅니다." }
 
       - name: 테스트 + 게시 + 설치 파일 생성
         shell: pwsh

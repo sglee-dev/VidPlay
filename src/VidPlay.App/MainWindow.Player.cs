@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LibVLCSharp.Shared;
 using VidPlay.Core;
+using VidPlay.Core.Browser;
 using VidPlay.Core.Online;
 using VidPlay.Core.Subtitles;
 using SubtitleTrack = VidPlay.Core.Subtitles.SubtitleTrack;
@@ -22,7 +23,7 @@ public partial class MainWindow
 {
     private LibVLC _libVLC = null!;
     private MediaPlayer _mp = null!;
-    private readonly ObservableCollection<PlayItem> _queue = new();
+    private readonly BulkCollection<PlayItem> _queue = new();
     private int _index = -1;
     private bool _hasMedia, _ended;
     private long _length, _pendingSeekMs = -1;
@@ -42,6 +43,8 @@ public partial class MainWindow
     private int _lastEmbeddedSpu = -1;
 
     // 타이머
+    private static readonly TimeSpan TickFast = TimeSpan.FromMilliseconds(80), TickSlow = TimeSpan.FromMilliseconds(500);
+    private DateTime _lastResumeSave = DateTime.UtcNow;
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(80) };
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
     private readonly DispatcherTimer _clickTimer = new() { Interval = TimeSpan.FromMilliseconds(240) };
@@ -56,7 +59,6 @@ public partial class MainWindow
 
     // 화면 모드
     private bool _fullscreen, _theater, _mini, _controlsShown = true;
-    private bool _idleHidden;   // 입력이 없어 영상만 보이는 상태 (제목 줄 · 사이드바 · 대기열도 숨김)
     private WindowState _stateBeforeFull = WindowState.Normal;
     private (double W, double H, PixelPoint Pos, WindowState State, double MinW, double MinH)? _beforeMini;
 
@@ -95,7 +97,7 @@ public partial class MainWindow
         {
             if (RetryWithoutHlsIfInstantEnd() || RetryYouTubeAfterError()) return;
             BufferBox.IsVisible = false;
-            ShowToast("x", CurrentItem?.IsYouTube == true ? "유튜브 영상을 재생할 수 없습니다" : "이 파일을 재생할 수 없습니다");
+            ShowToast("x", CurrentItem?.IsOnline == true ? "영상을 재생할 수 없습니다" : "이 파일을 재생할 수 없습니다");
         });
         _mp.Vout += (_, _) => UI(OnVideoOut);
         _mp.Buffering += (_, e) => { var c = e.Cache; UI(() => OnBuffering(c)); };
@@ -119,8 +121,8 @@ public partial class MainWindow
         SubButton.Click += (_, _) => ToggleSubtitles();
         SpeedButton.Click += (_, _) => OpenGear("speed");
         GearButton.Click += (_, _) => { if (GearPanel.IsVisible) CloseGear(); else OpenGear("main"); };
+        QualityButton.Click += (_, _) => { if (GearPanel.IsVisible) CloseGear(); else OpenGear(CurrentYt != null ? "quality" : "main"); };
         ShotButton.Click += (_, _) => TakeScreenshot();
-        QueueButton.Click += (_, _) => ToggleQueuePanel();
         MiniButton.Click += (_, _) => SetMini(!_mini);
         TheaterButton.Click += (_, _) => SetTheater(!_theater);
         FullButton.Click += (_, _) => SetFullscreen(!_fullscreen);
@@ -131,10 +133,14 @@ public partial class MainWindow
         OpenFolderButton.Click += async (_, _) => await OpenFolderAsync();
         QueueAddButton.Click += async (_, _) => await OpenFilesAsync(append: true);
         QueueClearButton.Click += (_, _) => ClearQueue();
+        QueueCollapseButton.Click += (_, _) => ToggleQueuePanel();
+        QueueExpandButton.Click += (_, _) => ToggleQueuePanel();
+        QueueSaveItem.Click += async (_, _) => await SavePlaylistAsync();
+        QueueOpenItem.Click += async (_, _) => await OpenPlaylistFileAsync();
         ShuffleButton.Click += (_, _) => { _settings.Shuffle = !_settings.Shuffle; UpdateRepeatShuffleIcons(); SaveSettings(); ShowToast("shuffle", _settings.Shuffle ? "셔플 켜짐" : "셔플 꺼짐"); };
         RepeatButton.Click += (_, _) => CycleRepeat();
         ClearRecentButton.Click += (_, _) => { _settings.Recent.Clear(); SaveSettings(); RefreshRecent(); };
-        QueueList.DoubleTapped += (_, _) => { if (QueueList.SelectedIndex >= 0) PlayIndex(QueueList.SelectedIndex); };
+        QueueList.Tapped += OnQueueTapped;   // 한 번 누르면 그 영상 재생
 
         // --- 탐색 · 볼륨 막대 ---
         Seek.UserValueChanged += OnSeekUser;
@@ -151,6 +157,9 @@ public partial class MainWindow
         _holdTimer.Tick += (_, _) => { _holdTimer.Stop(); _longPress = _pressing; BeginHold(); };
         // 키보드 · 마우스 입력이 있으면 숨겼던 정보를 다시 보인다 (본창 어디서든, 영상 위에서도).
         Overlay.PointerMoved += OnAnyPointerMoved;
+        Overlay.PointerMoved += (_, e) => UpdateExitFullHover(e.GetPosition(Overlay));
+        Overlay.PointerExited += (_, _) => UpdateExitFullHover(null);
+        ExitFullButton.Click += (_, _) => SetFullscreen(false);
         AddHandler(PointerMovedEvent, OnAnyPointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, (_, _) => Activity(), RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerWheelChangedEvent, (_, _) => Activity(), RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -206,9 +215,10 @@ public partial class MainWindow
         Opened += (_, _) =>
         {
             var paths = startupFiles
-                .Select(p => YouTubeLink.IsYouTubeUrl(p) ? p : File.Exists(p) || Directory.Exists(p) ? Path.GetFullPath(p) : null)
+                .Select(p => VideoSites.IsOnlineUrl(p) ? p : File.Exists(p) || Directory.Exists(p) ? Path.GetFullPath(p) : null)
                 .Where(p => p != null).Cast<string>().ToList();
             if (paths.Count > 0) OpenPaths(paths, append: false, explicitFiles: true);
+            else RestorePlaylist();
         };
         UpdateChrome();
     }
@@ -266,17 +276,20 @@ public partial class MainWindow
     private void OpenPaths(IReadOnlyList<string> paths, bool append, bool explicitFiles)
     {
         var media = new List<string>();
+        var lists = new List<string>();
         foreach (var p in paths)
         {
-            if (YouTubeLink.IsYouTubeUrl(p)) media.Add(p);
+            if (VideoSites.IsOnlineUrl(p)) media.Add(p);
             else if (Directory.Exists(p)) media.AddRange(MediaFormats.EnumeratePlayableInFolder(p));
             else if (SubtitleParser.TextExtensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase))
             {
                 if (_hasMedia) LoadExternalSubtitle(p, select: true);
             }
             else if (MediaFormats.IsSubtitle(p)) { if (_hasMedia) _mp.AddSlave(MediaSlaveType.Subtitle, new Uri(p).AbsoluteUri, true); }
+            else if (IsPlaylistFile(p)) lists.Add(p);   // txt · 엑셀 등: 동영상 링크만 꺼내 플레이리스트에 추가
             else if (File.Exists(p) && (explicitFiles || MediaFormats.IsPlayable(p))) media.Add(p);
         }
+        if (lists.Count > 0) _ = ImportVideoLinksAsync(lists);
         if (media.Count == 0) return;
 
         int start = 0;
@@ -291,15 +304,15 @@ public partial class MainWindow
         {
             bool idle = !_hasMedia;
             int first = _queue.Count;
-            foreach (var m in media) _queue.Add(new PlayItem(m, _settings.OnlineTitles.GetValueOrDefault(m)));
-            ShowToast("queue", $"대기열에 {media.Count}개 추가");
+            AddToQueue(media.Select(m => new PlayItem(m, _settings.OnlineTitles.GetValueOrDefault(m))).ToList());
+            ShowToast("queue", $"플레이리스트에 {media.Count}개 추가");
             if (idle) PlayIndex(first);
             return;
         }
 
         SaveResume();
         _queue.Clear();
-        foreach (var m in media) _queue.Add(new PlayItem(m, _settings.OnlineTitles.GetValueOrDefault(m)));
+        _queue.AddRange(media.Select(m => new PlayItem(m, _settings.OnlineTitles.GetValueOrDefault(m))));
         PlayIndex(start);
     }
 
@@ -340,13 +353,13 @@ public partial class MainWindow
         _ytRetried = false;
         ApplyAudioState();   // 소리 장치가 새로 만들어지면 볼륨 · 음소거를 잊으므로 재생 시작마다 다시 적용
         _skipSegs = Array.Empty<SkipSegment>();
-        if (_settings.AutoLoadSubtitles && !item.IsYouTube)
+        if (_settings.AutoLoadSubtitles && !item.IsOnline)
             foreach (var s in SubtitleParser.FindSidecars(item.Path)) LoadExternalSubtitle(s, select: _extSub == null, quiet: true);
 
         _hasMedia = true;
         IdlePanel.IsVisible = false;
         OverlayTitle.Text = item.Title;
-        Title = item.Title + " - VidPlay";
+        SetWindowTitle(item.Title);
         if (PagePlayer.IsVisible) PageTitle.Text = item.Title;
         _settings.AddRecent(item.Path);
         SaveSettings();
@@ -354,7 +367,8 @@ public partial class MainWindow
         ShowControls();
         UpdateChrome();
 
-        if (item.IsYouTube) { PlayYouTube(item, _pendingSeekMs); return; }
+        if (item.IsOnline) { PlayYouTube(item, _pendingSeekMs); return; }   // 유튜브 · 다른 동영상 사이트 (yt-dlp)
+        _relay?.Clear();   // 내 PC 파일: 유튜브 블록 캐시(최대 256MB)를 놓아 준다
         _ytCts?.Cancel();
         _ytChoice = null;
         _ytCaption = null;
@@ -397,7 +411,7 @@ public partial class MainWindow
     {
         int n = NextIndex(wrap: userAction || _settings.RepeatMode == 1);
         if (n >= 0) PlayIndex(n);
-        else if (userAction) ShowToast("skip-forward-fill", "대기열의 마지막 영상입니다");
+        else if (userAction) ShowToast("skip-forward-fill", "플레이리스트의 마지막 영상입니다");
     }
 
     private void PlayPrevious()
@@ -426,15 +440,34 @@ public partial class MainWindow
         SaveResume();
         _mp.Stop();
         _queue.Clear();
+        ResetToIdle();
+    }
+
+    /// <summary>재생하던 것 없이 처음 화면(끌어다 놓으세요)으로. 플레이리스트는 그대로 둔다.</summary>
+    private void ResetToIdle()
+    {
+        _relay?.Clear();   // 재생을 멈추면 유튜브 블록 캐시도 놓아 준다
         _index = -1;
         _hasMedia = false;
         _extSubs.Clear(); _extSub = null; SubText.Text = "";
         IdlePanel.IsVisible = true;
-        Title = "VidPlay";
+        UpdateQualityBadge();
+        SetWindowTitle(null);
         if (PagePlayer.IsVisible) PageTitle.Text = "재생";
         RefreshRecent();
         UpdateChrome();
         ShowControls();
+    }
+
+    /// <summary>플레이리스트의 줄을 한 번 누르면 그 영상을 재생한다 (x 버튼은 제외, 지금 재생 중인 줄은 처음부터 다시 틀지 않음).</summary>
+    private void OnQueueTapped(object? sender, TappedEventArgs e)
+    {
+        var v = e.Source as Visual;
+        if (v?.FindAncestorOfType<Button>(includeSelf: true) != null) return;
+        if (v?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is not PlayItem item) return;
+        int i = _queue.IndexOf(item);
+        if (i < 0 || (i == _index && _hasMedia)) return;
+        PlayIndex(i);
     }
 
     private void OnQueueRemoveClick(object? sender, RoutedEventArgs e)
@@ -458,7 +491,8 @@ public partial class MainWindow
 
     private void UpdateQueueHeader()
     {
-        QueueTitle.Text = _queue.Count == 0 ? "대기열" : $"대기열 ({_queue.Count})";
+        QueueTitle.Text = _queue.Count == 0 ? "플레이리스트" : $"플레이리스트 ({_queue.Count})";
+        QueueStripCount.Text = _queue.Count == 0 ? "" : _queue.Count.ToString();
         QueueEmpty.IsVisible = _queue.Count == 0;
     }
 
@@ -484,16 +518,16 @@ public partial class MainWindow
     private void RefreshRecent()
     {
         RecentList.Children.Clear();
-        var list = _settings.Recent.Where(p => YouTubeLink.IsYouTubeUrl(p) || File.Exists(p)).Take(6).ToList();
+        var list = _settings.Recent.Where(p => VideoSites.IsOnlineUrl(p) || File.Exists(p)).Take(6).ToList();
         RecentBox.IsVisible = list.Count > 0;
         foreach (var p in list)
         {
-            bool yt = YouTubeLink.IsYouTubeUrl(p);
+            bool yt = VideoSites.IsOnlineUrl(p);
             var b = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 8) };
             b.Classes.Add("ghost");
             var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
             sp.Children.Add(new PhIcon { Kind = yt ? "monitor-play" : "film-strip", Width = 20, Height = 20, Foreground = (IBrush?)this.FindResource("AccentBrush") });
-            var label = yt ? "유튜브 · " + (_settings.OnlineTitles.GetValueOrDefault(p) ?? p) : Path.GetFileName(p);
+            var label = yt ? (YouTubeLink.IsYouTubeUrl(p) ? "유튜브" : VideoSites.SiteName(p)) + " · " + (_settings.OnlineTitles.GetValueOrDefault(p) ?? p) : Path.GetFileName(p);
             if (_settings.ResumePositions.TryGetValue(p, out var ms)) label += $"   ·   {MediaFormats.FormatTime(ms)}부터";
             sp.Children.Add(new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
             b.Content = sp;
@@ -570,7 +604,13 @@ public partial class MainWindow
 
     private void TogglePlay()
     {
-        if (!_hasMedia) { _ = OpenFilesAsync(append: false); return; }
+        if (!_hasMedia)
+        {
+            // 저장해 둔 플레이리스트만 있고 아직 재생 전이면 고른 줄(없으면 첫 줄)부터 재생
+            if (_queue.Count > 0) PlayIndex(Math.Max(0, QueueList.SelectedIndex));
+            else _ = OpenFilesAsync(append: false);
+            return;
+        }
         if (_ended) { PlayIndex(_index, allowResume: false); return; }
         if (_mp.IsPlaying) { _mp.SetPause(true); ShowToast("pause-fill", ""); }
         else { _mp.Play(); ShowToast("play-fill", ""); }
@@ -593,11 +633,16 @@ public partial class MainWindow
 
     private void OnTick()
     {
+        // 재생 중이 아니거나 창을 내려 두었으면 덜 자주 깨운다 (CPU 절약)
+        var want = _hasMedia && WindowState != WindowState.Minimized ? TickFast : TickSlow;
+        if (_tick.Interval != want) _tick.Interval = want;
+
         // 창 밖에서 손을 떼 '뗌' 신호를 못 받았어도 배속이 계속되지 않게 한다 (클릭으로는 치지 않음).
         if (_pressing && !LeftButtonDown() && (_holdActive || _longPress)) { _pressing = false; EndHold(); }
 
-        // 재생 중 3초 동안 키보드·마우스 입력이 없으면 영상만 남기고 모두 숨긴다.
-        if (_hasMedia && _controlsShown && _mp.IsPlaying && PagePlayer.IsVisible && !GearPanel.IsVisible && !Seek.IsScrubbing && !_holdActive
+        // 전체 화면 · 미니 · 극장 모드에서만, 재생 중 3초 동안 입력이 없으면 컨트롤을 숨긴다.
+        // 보통 창에서는 사이드바 · 제목 줄 · 플레이리스트 · 컨트롤 막대를 자동으로 숨기지 않는다.
+        if ((_fullscreen || _mini || _theater) && _hasMedia && _controlsShown && _mp.IsPlaying && PagePlayer.IsVisible && !GearPanel.IsVisible && !Seek.IsScrubbing && !_holdActive
             && !BottomBar.IsPointerOver && !Rail.IsPointerOver && !TopBar.IsPointerOver && !QueuePanel.IsPointerOver
             && (DateTime.UtcNow - _lastActivity).TotalSeconds >= 3)
             HideControls();
@@ -608,6 +653,7 @@ public partial class MainWindow
             _cursorVisible = false;
         }
 
+        UpdateQualityBadge();   // 자동 화질이 바뀌거나 영상 크기를 늦게 알게 되어도 따라간다 (바뀔 때만 다시 그림)
         if (!_hasMedia) return;
         long len = _length > 0 ? _length : _mp.Length;
         long t = CurrentTime();
@@ -625,7 +671,9 @@ public partial class MainWindow
         var s = _extSub?.TextAt(t - _subDelayMs) ?? "";
         if (SubText.Text != s) SubText.Text = s;
 
-        if (++_saveCounter >= 120) { _saveCounter = 0; SaveResume(); }   // 약 10초마다 이어보기 위치 저장
+        // 약 10초마다 이어보기 위치 저장 (타이머 간격이 바뀌어도 시간 기준으로)
+        if (DateTime.UtcNow - _lastResumeSave >= TimeSpan.FromSeconds(10)) { _lastResumeSave = DateTime.UtcNow; SaveResume(); }
+        _saveCounter++;
 #if DEBUG
         // 개발용: 2초마다 재생 시각 · 버퍼링 여부를 남긴다 (끊김 측정)
         if (_saveCounter % 25 == 0) Trace.WriteLine($"[play] t={_mp.Time} state={_mp.State} buffering={BufferBox.IsVisible} rate={_mp.Rate:0.##}");
@@ -653,7 +701,9 @@ public partial class MainWindow
     private void ShutdownPlayer()
     {
         SaveResume();
+        SaveListsOnExit();
         _settings.Save();
+        _saveTimer?.Stop();
         _tick.Stop();
         var mp = _mp; var lib = _libVLC;
         // libvlc 정리는 UI 스레드를 막을 수 있어 백그라운드에서 한다.
@@ -876,7 +926,6 @@ public partial class MainWindow
         SetShown(TopShotButton, _hasMedia && _fullscreen, fade: true);   // 전체 화면 오른쪽 위 캡처 버튼
         Overlay.Cursor = Cursor.Default;
         _cursorVisible = true;
-        if (_idleHidden) { _idleHidden = false; UpdateChrome(fade: true); }
         ApplySubtitleStyle();
     }
 
@@ -890,8 +939,6 @@ public partial class MainWindow
         SeekTip.IsVisible = false;
         Overlay.Cursor = new Cursor(StandardCursorType.None);
         _cursorVisible = false;
-        // 창 모드에서도 제목 줄 · 사이드바 · 대기열까지 숨겨 영상만 남긴다.
-        if (PagePlayer.IsVisible && !_idleHidden) { _idleHidden = true; UpdateChrome(fade: true); }
         ApplySubtitleStyle();
     }
 
@@ -984,6 +1031,58 @@ public partial class MainWindow
     }
 
     private void UpdateSubButton() => SubButton.Classes.Set("on", SubtitlesOn);
+
+    // ---------- 화질 표 (자막 버튼 왼쪽) ----------
+    private string? _qualityShown, _qualityTip;
+
+    /// <summary>
+    /// 지금 영상의 화질을 아래 막대에 보인다. 온라인 영상은 자동이면 AUTO, 고른 화질이면 1080p · 4K,
+    /// 내 PC 파일은 영상 크기. 재생 중 화질이 바뀌면(자동 화질 · 화질 메뉴 · 다음 영상) 다시 바꾼다.
+    /// </summary>
+    private void UpdateQualityBadge()
+    {
+        string? text = null, tip = null;
+        if (_hasMedia && !_mini)
+        {
+            uint w = 0, h = 0;
+            try { if (!_mp.Size(0, ref w, ref h)) { w = 0; h = 0; } } catch { w = 0; h = 0; }
+            if ((w == 0 || h == 0) && _videoW > 0 && _videoH > 0) { w = (uint)_videoW; h = (uint)_videoH; }
+            int actual = w > 0 && h > 0 ? (int)Math.Min(w, h) : 0;   // 세로 영상도 짧은 변으로 (1080×1920 → 1080p)
+
+            if (CurrentItem is { IsOnline: true })
+            {
+                if (_ytMaxHeight <= 0)
+                {
+                    text = "AUTO";
+                    tip = actual > 0 ? $"화질: 자동 · 지금 {HeightLabel(actual)}" : "화질: 자동";
+                }
+                else
+                {
+                    text = HeightLabel(_ytChoice?.Video.QualityHeight is > 0 and var q ? q : _ytMaxHeight);
+                    tip = "화질: " + text;
+                }
+            }
+            else if (actual > 0)
+            {
+                text = HeightLabel(actual);
+                tip = $"영상 크기: {w}×{h}";
+            }
+        }
+        // 아주 좁은 화면(세로 영상 미니 등)에서는 막대가 넘치지 않게 숨긴다
+        QualityButton.IsVisible = text != null && !(Overlay.Bounds.Width is > 0 and < 440);
+        // 바뀐 것이 있을 때만 다시 그린다 (매 틱마다 같은 값을 넣지 않게)
+        if (text != _qualityShown) { _qualityShown = text; QualityText.Text = text ?? ""; }
+        if (tip != _qualityTip) { _qualityTip = tip; ToolTip.SetTip(QualityButton, tip); }
+    }
+
+    /// <summary>영상 높이(짧은 변)를 흔히 쓰는 이름으로: 2160 → 4K, 1072 → 1080p 처럼 가까운 단계로 맞춘다.</summary>
+    private static string HeightLabel(int h)
+    {
+        foreach (var (step, name) in new[] { (4320, "8K"), (2160, "4K"), (1440, "1440p"), (1080, "1080p"), (720, "720p"),
+                                             (480, "480p"), (360, "360p"), (240, "240p"), (144, "144p") })
+            if (h >= step * 0.9) return name;
+        return h + "p";
+    }
 
     private void AdjustSubDelay(long deltaMs)
     {
@@ -1087,7 +1186,7 @@ public partial class MainWindow
             case Key.T: SetTheater(!_theater); break;
             case Key.I: SetMini(!_mini); break;
             case Key.C: ToggleSubtitles(); break;
-            case Key.Q: QueueButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); break;
+            case Key.Q: ToggleQueuePanel(); break;
             case Key.N when shift: PlayNext(userAction: true); break;
             case Key.P when shift: PlayPrevious(); break;
             case Key.P: TakeScreenshot(); break;
@@ -1142,15 +1241,28 @@ public partial class MainWindow
         FullIcon.Kind = TopFullIcon.Kind = TitleFullIcon.Kind = _fullscreen ? "corners-in" : "corners-out";
         TitleBar.IsVisible = !_fullscreen;   // 전체 화면에서는 창 제목 줄이 없다
         ToolTip.SetTip(TopFullButton, _fullscreen ? "전체 화면 나가기 (Esc)" : "전체 화면 (F)");
+        _exitFullShown = false;
+        SetShown(ExitFullButton, false, fade: false);
         UpdateChrome();
         ShowControls();
+    }
+
+    // 전체 화면에서 마우스가 오른쪽 위(가로 300 · 세로 220 영역)에 오면 '기본 화면으로' 큰 버튼을 보인다.
+    private bool _exitFullShown;
+    private void UpdateExitFullHover(Point? p)
+    {
+        bool show = _fullscreen && p is { } q
+            && q.X >= Overlay.Bounds.Width - 300 && q.Y <= 220;
+        if (show == _exitFullShown) return;
+        _exitFullShown = show;
+        SetShown(ExitFullButton, show, fade: true);
     }
 
     private void SetTheater(bool on)
     {
         _theater = on;
         TheaterButton.Classes.Set("on", on);
-        UpdateChrome();
+        UpdateChrome(fade: true);   // 사이드바 · 위 막대가 부드럽게 접히고 펴진다 (창 크기는 그대로라 끊김 없음)
         ShowControls();
     }
 
@@ -1205,14 +1317,12 @@ public partial class MainWindow
     {
         if (Rail == null) return;
         bool onPlayer = PagePlayer.IsVisible;
-        bool immersive = _fullscreen || _mini || (_theater && onPlayer) || (_idleHidden && onPlayer);
+        bool immersive = _fullscreen || _mini || (_theater && onPlayer);
         SetShown(Rail, !immersive, fade);
         SetShown(TopBar, !immersive, fade);
-        // 사용자가 펼쳐 둔 대기열(폭 330)은 입력이 없어도 접지 않는다. 접으면 영상 영역 비율이 크게 바뀌어
-        // 좌우(가로 영상) · 옆(세로 영상)에 큰 검은 여백이 생긴다. 사이드바 · 제목 줄만 숨기면 비율 차이가 작아 채우기로 메워진다.
-        bool keepQueue = _idleHidden && !_fullscreen && !_mini && !_theater;
-        SetShown(QueuePanel, onPlayer && (!immersive || keepQueue) && QueueWanted, fade);
-        QueueButton.Classes.Set("on", QueueWanted);
+        SetShown(QueuePanel, onPlayer && !immersive && QueueWanted, fade);
+        // 접어 둔 플레이리스트는 오른쪽에 좁은 띠로 남겨 다시 펼 수 있게 한다
+        QueueStrip.IsVisible = onPlayer && !immersive && !QueueWanted;
         UpdateSubButton();
     }
 }

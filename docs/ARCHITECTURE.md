@@ -42,7 +42,7 @@ flowchart LR
 |---|---|
 | `Program.cs` | 시작점. 처리 안 된 예외를 `error.log` 에 기록, `LibVLCSharp.Shared.Core.Initialize()` |
 | `App.axaml` | 테마 색(Light/Dark `ThemeDictionaries`)과 공용 스타일 |
-| `MainWindow.axaml` | 사이드바(재생/설정/정보), 재생 화면, 설정 카드, 정보 화면 |
+| `MainWindow.axaml` | 사이드바(재생/브라우저/설정/정보), 재생 화면, 설정 카드, 정보 화면 |
 | `MainWindow.axaml.cs` | 페이지 전환, 테마 전환, 설정 읽기/저장, 단축키 표, 업데이트 확인 |
 | `MainWindow.Player.cs` | LibVLC 준비, 대기열, 재생·탐색·볼륨·속도, 길게 눌러 배속, 자막, 스크린샷, 화면 모드, 키 처리 |
 | `MainWindow.Gear.cs` | 톱니바퀴 메뉴(여러 쪽으로 된 팝업) |
@@ -52,6 +52,21 @@ flowchart LR
 | `PhIcon.cs`, `PhosphorData.cs` | Phosphor 아이콘 (SVG 경로를 코드로 생성해 둔 것) |
 | `PlayItem.cs` | 대기열 항목 |
 | `UpdateWindow.axaml(.cs)` | 새 버전 안내, 내려받기 진행률, 설치 실행 |
+| `BrowserWindow.axaml(.cs)` | 미니 브라우저 창: 주소창 · 뒤로/앞으로, 요청 걸러내기, 오른쪽 URL 리스트(끌어놓기 · 붙여넣기), 항상 위 |
+| `WebView2Host.cs` | WebView2 를 Avalonia 안에 넣는 `NativeControlHost` (자식 창을 만들고 그 위에 WebView2 컨트롤러를 붙임) |
+
+## 미니 브라우저
+
+- 사이드바의 **브라우저** 버튼 → `BrowserWindow` (별도 창, 하나만). 웹 화면은 윈도우의 Edge **WebView2 런타임**을 쓴다. 사용자 데이터는 `%LOCALAPPDATA%\VidPlay\browser`.
+- 주소창 입력은 `Core/Browser/BrowserAddress.Resolve` 가 해석: 주소처럼 보이면 `https://`, 아니면 Google 검색. `javascript:` · `file:` · `data:` 는 열지 않는다.
+- **요청 걸러내기** (방패 버튼)
+  1. **uBlock Origin Lite** (`Core/Browser/UBlockLite.cs`): 처음 열 때 묻고, 동의하면 GitHub `uBlockOrigin/uBOL-home` 공식 Release 의 `*.edge.zip` 을 받아 크기 · SHA-256 확인 뒤 `%LOCALAPPDATA%\VidPlay\tools\ubol\<버전>\` 에 풀고 `Profile.AddBrowserExtensionAsync` 로 등록. 하루 한 번 새 버전 확인. 배포본에는 넣지 않는다.
+  2. uBOL 이 없거나 받지 않으면 **기본 목록**: `WebResourceRequested` 에서 `BasicBlocklist`(알려진 도메인 목록)를 403 으로 막는다.
+  3. 새 창(`NewWindowRequested`)은 사용자가 누른 같은 사이트 링크만 지금 창에서 열고, 나머지는 막은 뒤 알림 줄에 '이 창에서 열기 / URL 리스트에 추가' 를 보인다. 알림 권한은 거절.
+- **URL 리스트**: 주소를 끌어다 놓거나 `Ctrl+V` 로 붙이면 `ExtractUrls` 로 주소를 모두 꺼내 추가. 파일 · 폴더를 끌어놓으면 `UrlFileReader` 가 내용을 읽는다(글 파일은 인코딩 판별, HTML 표기 풀기, docx · xlsx · pptx 는 zip 속 xml, pdf 는 링크 주석, 그 밖은 글처럼 보일 때만). 제목이 없는 항목은 `PageTitle.FetchAsync` 로 페이지 `<title>` 을 뒤에서 받아 채운다(동시에 4개, 항목마다 한 번). 저장 · 불러오기는 `UrlListFile`: txt(`# 제목` 줄 + 주소 줄) · xlsx(직접 만든 OpenXML, A 제목 · B 링크) · Netscape 즐겨찾기 HTML · CSV(BOM, 수식 방지 `'`) · JSON. 불러올 때 xlsx 는 sharedStrings · 칸 링크 · HYPERLINK 수식까지, 옛 xls · doc · ppt 는 UTF-16 · 1바이트로 훑어 주소만. 누르면 그 주소로 이동. `settings.json` 의 `BrowserUrls` 에 저장.
+- WebView2 도 자식 창이라 그 위에 Avalonia 컨트롤을 겹칠 수 없다 → 알림 줄 · 오류 안내는 웹 화면 위쪽 · 옆에 따로 둔다. 크기는 컨트롤의 배치 크기 × 화면 배율로 `controller.Bounds` 를 맞춘다(자식 창이 늦게 바뀌어도 맞도록).
+- **플레이리스트 파일** (`MainWindow.Playlist.cs`, Core `Online/VideoLinks.cs`): `UrlListFile` 로 읽은 주소 중 유튜브 동영상 ID 가 있는 것만 표준 주소로 바꿔 받는다. oEmbed 200 = 있음(제목 · 채널), 404/400 = 없어짐, 401/403 = 영상 페이지의 playabilityStatus 로 판단(동시 2개), 429 = 즉시 멈추고 나머지는 확인 없이 넣음. 저장은 유튜브 링크만.
+- 문구 규칙: 사용설명서 · README · 릴리스 노트 같은 문서에는 팝업 · 광고 차단, 유튜브 광고 차단 같은 문구나 뉘앙스를 쓰지 않는다.
 
 ## 재생 흐름
 

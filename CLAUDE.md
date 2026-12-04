@@ -22,6 +22,8 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
   - `MainWindow.Gear.cs` 톱니바퀴 메뉴
   - `MainWindow.YouTube.cs` 유튜브 링크 재생(끌어놓기 · Ctrl+V), yt-dlp 준비, 화질 · 오디오 · 자막/자동 번역 메뉴
   - `MainWindow.Layout.cs` 세로/가로 영상에 맞춘 창 배치, 좁은 화면 버튼 숨김, 제목 글자 크기 맞춤
+  - `BrowserWindow.axaml(.cs)` 미니 브라우저(WebView2 · URL 리스트 접기/펴기), `WebView2Host.cs`(WebView2 를 넣는 NativeControlHost). Core: `Browser/BrowserAddress.cs` · `BasicBlocklist.cs` · `UBlockLite.cs`(uBOL 받기 · 검증 · 하루 한 번 확인)
+  - `MainWindow.Playlist.cs` 플레이리스트 파일: 링크 목록 파일에서 동영상 링크만 불러오기(살아 있는지 확인, 429 면 멈춤) · 저장. Core: `Online/VideoLinks.cs`
   - `MainWindow.KeyHold.cs` 키보드 ← → 길게 누르기(배속 · 되감기)
   - `ScrubBar`, `OutlinedText`(외곽선 자막), `PhIcon`/`PhosphorData`(아이콘, 생성 파일), `UpdateWindow`
   - `AppSettings.cs` → `%APPDATA%\VidPlay\settings.json`
@@ -48,14 +50,18 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 ## 규칙
 
 - UI 문구·주석은 한국어. 쉬운 말로.
-- 버전은 `Directory.Build.props` 한 곳. 릴리스 = 버전 올리기 + `CHANGELOG.md` + `v<버전>` 태그 push (GitHub Actions 가 설치 파일을 Release 에 올림).
+- 버전은 `Directory.Build.props` 의 `<VersionPrefix>` 한 곳. 정식 릴리스 전 개발 빌드는 `0.1.1-dev.<빌드 번호>`(빌드 번호 = git 커밋 수, 제목 줄에 `Ver 0.1.1 · Build N`), 태그가 붙은 커밋만 정식 번호(docs/RELEASING.md). 릴리스 = 버전 확인 + `CHANGELOG.md` + `v<버전>` 태그 push (GitHub Actions 가 설치 파일을 Release 에 올림).
 - 자동 업데이트는 `UpdateChecker.Owner/Repo` (`sglee-dev/VidPlay`) 의 **공개** Release 를 본다. 저장소가 비공개면 업데이트 확인이 동작하지 않는다.
 
 ## 현재 상태 (2026-12-04 아침 기준)
 
+- **v0.1.2 릴리스 (2026-12-04 오후)**: 미니 브라우저 · 다른 동영상 사이트 · 플레이리스트 파일 · 화질 표시 · 전체 화면 '기본 화면' 버튼 · 보통 창 자동 숨김 없앰 · 최적화(설치본 ReadyToRun) 를 모아 냄. 0.1.1 은 정식으로 내지 않고 건너뜀. 사용설명서 그림 4장을 0.1.2 화면으로 다시 찍음(영상 · 제목 · 채널 블러, 원본은 `samples/private/screenshots/`). 릴리스 뒤 VersionPrefix 는 0.1.3.
+
+- **미니 브라우저 (2026-12-04 오후, 아직 커밋 안 함)**: 만들고 실행해 확인함 — 주소 · 검색, uBOL 받기 · 등록, Ctrl+V 로 URL 추가, 리스트 누르면 이동 · 고른 줄 강조, 페이지 제목 받아 오기(Core `PageTitle`), 파일 끌어놓기(Core `UrlFileReader`, 실제 끌어놓기 확인: 시험 파일에서 226개 모두), 파일 저장 · 불러오기(Core `UrlListFile`, ⋮ 메뉴 · Ctrl+S · Ctrl+O). 시험용 URL 파일은 사용자 PC 에만 있고 저장소에 넣지 않는다(유출 금지), 항상 위, 목록 접기/펴기(웹 화면 넓이 맞춤). 아직: 실제 브라우저에서 끌어놓기, 팝업 막힘 알림 줄, 첫 실행 동의 창(시험 PC 는 settings 의 `BrowserUBlockChoice=1`). 창 제목은 '영상플레이어', 화면 '대기열' → '플레이리스트'.
+- **플레이리스트 파일 (2026-12-04, 아직 커밋 안 함)**: 접기 · 펴기(좁은 띠), ⋮ 저장 · 불러오기(동영상 링크만), 재생 중 강조, 목록 파일 끌어놓기 → 동영상 링크만 확인 후 추가. 시험 파일로 확인: 링크 1079개 → 없어진 183개 빼고 896개 추가. 시험용 링크 파일은 사용자 PC 에만 있고 저장소에 넣지 않는다(유출 금지). 대화 기록 저장 파일은 대외비 — 절대 GitHub 에 올리지 않는다(.gitignore).
 - **다른 PC 에서 이어 하기**: `git switch main` → `git pull` → `.\scripts\setup-dev.ps1 -SkipInstaller`. 모든 작업이 main 에 있다(열린 브랜치 없음).
 - **사용설명서 완료 (2026-12-04)**: `docs/VidPlay-사용설명서.pdf`(12쪽, 원본 `docs/manual/manual.html`), v0.1.0 Release 에 `VidPlay-Manual-0.1.0.pdf` 로도 올림(GitHub 는 첨부 파일 이름의 한글을 지우므로 영문 이름 + 한글 표시 이름). 문서 사진은 영상 · 제목 · 채널/경로를 블러.
-- **문구 규칙**: 사용자 요청으로 '유튜브처럼 / 유튜브식 / 유튜브와 같은' 같은 비유 문구와 '(유튜브) 광고 없이' 및 같은 뉘앙스의 문구(광고 차단 · 광고 제거 · ad-free 등)는 앞으로도 문서 · 앱 · 저장소 소개 · 릴리스 노트에 쓰지 않는다. (앱 정보 화면 문구 변경은 다음 릴리스에 반영)
+- **문구 규칙**: 사용자 요청으로 '유튜브처럼 / 유튜브식 / 유튜브와 같은' 같은 비유 문구와 '(유튜브) 광고 없이' 및 같은 뉘앙스의 문구(광고 차단 · 광고 제거 · ad-free 등)는 앞으로도 문서 · 앱 · 저장소 소개 · 릴리스 노트에 쓰지 않는다. **사용설명서 같은 문서에는 팝업 · 광고 차단, 유튜브 광고 차단 같은 문구 · 뉘앙스도 쓰지 않는다** (2026-12-04, SponsorBlock 은 협찬 · 홍보 구간으로). (앱 정보 화면 문구 변경은 다음 릴리스에 반영)
 
 - 저장소: https://github.com/sglee-dev/VidPlay (**공개**, main). 커밋 작성자는 GitHub noreply 주소.
 - **v0.1.0 다시 공개 (2026-12-04)**: 버전을 0.1.0 부터 다시 시작하기로 해 2026-12-03 의 v0.1.0 릴리스 · 태그를 지우고, 유튜브 재생 등을 합친 main 으로 v0.1.0 을 새로 냈다. (예전 0.1.0 설치본은 같은 번호라 자동 업데이트로 받지 못함 — 다시 설치 필요)

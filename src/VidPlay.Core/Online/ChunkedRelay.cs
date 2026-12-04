@@ -181,6 +181,8 @@ public sealed class ChunkedRelay : IDisposable
         if (data == null) { _blocks.TryRemove(key, out _); return null; }
         lock (_lruLock)
         {
+            // 받는 사이 Clear() 로 비워졌으면 세지 않는다 (세면 빠지지 않는 크기가 쌓여 캐시가 점점 작아진다)
+            if (!_blocks.ContainsKey(key)) return data;
             var node = _lru.Find(key);
             if (node != null) _lru.Remove(node);
             else

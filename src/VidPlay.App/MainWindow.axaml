@@ -4,7 +4,7 @@
         xmlns:vlc="clr-namespace:LibVLCSharp.Avalonia;assembly=LibVLCSharp.Avalonia"
         x:Class="VidPlay.App.MainWindow"
         x:DataType="local:MainWindow"
-        Title="VidPlay"
+        Title="영상플레이어"
         Icon="avares://VidPlay/assets/app.ico"
         Width="1180" Height="760" MinWidth="720" MinHeight="480"
         WindowStartupLocation="CenterScreen"
@@ -21,8 +21,16 @@
   <Grid x:Name="TitleBar" Grid.Row="0" Height="32" ColumnDefinitions="Auto,*,Auto,140">
     <Border Grid.ColumnSpan="4" Background="{DynamicResource SidebarBrush}" IsHitTestVisible="False"/>
     <Image Source="avares://VidPlay/assets/logo.png" Width="16" Height="16" Margin="12,0,8,0" IsHitTestVisible="False"/>
-    <TextBlock Grid.Column="1" x:Name="TitleText" Text="{Binding $parent[Window].Title}" FontSize="12" VerticalAlignment="Center"
-               Foreground="{DynamicResource TextBrush}" Opacity="0.85" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+    <!-- 영상플레이어 · 버전 표(개발 빌드는 빌드 번호까지) · 재생 중인 영상 제목 순서. 제목이 길면 제목만 줄인다. -->
+    <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto,*" IsHitTestVisible="False">
+      <TextBlock Text="영상플레이어" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}"/>
+      <Border Grid.Column="1" x:Name="VersionBadge" Margin="8,0,0,0" Padding="7,1,7,2" CornerRadius="9" VerticalAlignment="Center"
+              Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1">
+        <TextBlock x:Name="VersionBadgeText" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
+      </Border>
+      <TextBlock Grid.Column="2" x:Name="TitleText" Margin="10,0,8,0" FontSize="12" VerticalAlignment="Center"
+                 Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+    </Grid>
     <Button Grid.Column="2" x:Name="TitleFullButton" Classes="tbtn" ToolTip.Tip="전체 화면 (F)">
       <local:PhIcon x:Name="TitleFullIcon" Kind="corners-out" Width="16" Height="16" Foreground="{DynamicResource TextBrush}"/>
     </Button>
@@ -54,6 +62,13 @@
             <StackPanel Spacing="4">
               <Border Classes="navicon"><local:PhIcon Classes="ico" Kind="play-circle"/></Border>
               <TextBlock Classes="navlabel" Text="재생"/>
+            </StackPanel>
+          </Button>
+          <!-- 미니 브라우저: 페이지가 아니라 따로 뜨는 창을 연다 -->
+          <Button x:Name="NavBrowser" Classes="nav" ToolTip.Tip="미니 브라우저">
+            <StackPanel Spacing="4">
+              <Border Classes="navicon"><local:PhIcon Classes="ico" Kind="globe"/></Border>
+              <TextBlock Classes="navlabel" Text="브라우저" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
             </StackPanel>
           </Button>
         </StackPanel>
@@ -168,6 +183,15 @@
                 <local:PhIcon x:Name="TopFullIcon" Kind="corners-out"/>
               </Button>
 
+              <!-- 전체 화면: 오른쪽 위로 마우스를 가져가면 크게 보이는 '기본 화면으로' 버튼 -->
+              <Button x:Name="ExitFullButton" Classes="exitfull" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,60,28,0"
+                      IsVisible="False" ToolTip.Tip="기본 화면으로 돌아가기 (Esc)">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <local:PhIcon Kind="corners-in" Width="34" Height="34" Foreground="White" VerticalAlignment="Center"/>
+                  <TextBlock Text="기본 화면" FontSize="20" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+
               <!-- 아래쪽: 컨트롤 막대 -->
               <Border x:Name="BottomBar" VerticalAlignment="Bottom" Padding="12,40,12,6" IsVisible="False">
                 <Border.Background>
@@ -197,11 +221,17 @@
                       <TextBlock x:Name="TimeText" Classes="ov" FontSize="13" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" Text="0:00 / 0:00"/>
                     </StackPanel>
 
-                    <TextBlock x:Name="ChapterText" Grid.Column="1" Classes="ov" FontSize="13" Opacity="0.85" Margin="10,0" VerticalAlignment="Center"
+                    <TextBlock x:Name="ChapterText" Grid.Column="1" Classes="ov" FontSize="13" Margin="10,0" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis"/>
 
-                    <!-- 오른쪽: [자막 · 속도 · 설정] | [스크린샷 · 대기열] | [미니 · 극장 · 전체 화면] -->
+                    <!-- 오른쪽: [자막 · 속도 · 설정] | [스크린샷 · 플레이리스트] | [미니 · 극장 · 전체 화면] -->
                     <StackPanel Grid.Column="2" x:Name="RightButtons" Orientation="Horizontal" Spacing="0">
+                      <!-- 지금 영상 화질 (1080p · 4K · 자동이면 AUTO). 누르면 화질 메뉴 -->
+                      <Button x:Name="QualityButton" Classes="pb chip qbadge" IsVisible="False" ToolTip.Tip="화질">
+                        <Border Classes="qbadge">
+                          <TextBlock x:Name="QualityText" Classes="qbadge" Text="AUTO"/>
+                        </Border>
+                      </Button>
                       <Button x:Name="SubButton" Classes="pb" ToolTip.Tip="자막 켜기/끄기 (C)"><local:PhIcon Kind="closed-captioning"/></Button>
                       <Button x:Name="SpeedButton" Classes="pb chip" ToolTip.Tip="재생 속도 ( &lt; / &gt; )">
                         <TextBlock x:Name="SpeedText" Classes="ov" FontWeight="SemiBold" Text="1x"/>
@@ -209,7 +239,6 @@
                       <Button x:Name="GearButton" Classes="pb" ToolTip.Tip="설정 (화질 · 자막 · 오디오)"><local:PhIcon Kind="gear"/></Button>
                       <Border Classes="pbsep" x:Name="RightSep1"/>
                       <Button x:Name="ShotButton" Classes="pb" ToolTip.Tip="스크린샷 (P)"><local:PhIcon Kind="camera"/></Button>
-                      <Button x:Name="QueueButton" Classes="pb" ToolTip.Tip="대기열 (Q)"><local:PhIcon Kind="list-bullets"/></Button>
                       <Border Classes="pbsep" x:Name="RightSep2"/>
                       <Button x:Name="MiniButton" Classes="pb" ToolTip.Tip="미니 플레이어 (I)"><local:PhIcon x:Name="MiniIcon" Kind="picture-in-picture"/></Button>
                       <Button x:Name="TheaterButton" Classes="pb" ToolTip.Tip="극장 모드 (T)"><local:PhIcon Kind="monitor"/></Button>
@@ -229,35 +258,88 @@
             </Grid>
           </vlc:VideoView>
 
-          <!-- 대기열 -->
+          <!-- 플레이리스트를 접었을 때 남는 좁은 띠 (누르면 다시 펼침) -->
+          <Border x:Name="QueueStrip" Grid.Column="1" Width="40" IsVisible="False" Background="{DynamicResource SidebarBrush}"
+                  BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1,0,0,0">
+            <StackPanel Margin="0,12,0,0" Spacing="8" HorizontalAlignment="Center">
+              <Button x:Name="QueueExpandButton" Classes="iconbtn" Width="32" Height="32" ToolTip.Tip="플레이리스트 펼치기 (Q)">
+                <local:PhIcon Classes="ico" Kind="cd:triangle-outline-left" Width="18" Height="18"/>
+              </Button>
+              <TextBlock x:Name="QueueStripCount" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+
+          <!-- 플레이리스트 -->
           <Border x:Name="QueuePanel" Grid.Column="1" Width="330" Background="{DynamicResource SidebarBrush}"
                   BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1,0,0,0">
+            <Border.Styles>
+              <!-- 지금 재생 중인 줄: 왼쪽 강조 막대 + 강조색 굵은 제목 + 테두리 (고른 줄과 따로) -->
+              <Style Selector="Border.qrow">
+                <Setter Property="Margin" Value="-10,-8"/>
+                <Setter Property="Padding" Value="10,8"/>
+                <Setter Property="CornerRadius" Value="10"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="BorderBrush" Value="Transparent"/>
+                <Setter Property="Background" Value="Transparent"/>
+              </Style>
+              <Style Selector="Border.qrow.now">
+                <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+              </Style>
+              <Style Selector="Border.qrow Border.selbar"><Setter Property="Opacity" Value="0"/></Style>
+              <Style Selector="Border.qrow.now Border.selbar"><Setter Property="Opacity" Value="1"/></Style>
+              <Style Selector="Border.qrow.now TextBlock.qtitle">
+                <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+              </Style>
+            </Border.Styles>
             <DockPanel Margin="12">
-              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="4,0,0,10">
-                <TextBlock x:Name="QueueTitle" Classes="h2" Text="대기열" VerticalAlignment="Center"/>
-                <Button Grid.Column="1" x:Name="ShuffleButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="셔플"><local:PhIcon x:Name="ShuffleIcon" Classes="ico" Kind="shuffle"/></Button>
-                <Button Grid.Column="2" x:Name="RepeatButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="반복"><local:PhIcon x:Name="RepeatIcon" Classes="ico" Kind="repeat"/></Button>
-                <Button Grid.Column="3" x:Name="QueueAddButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="파일 추가"><local:PhIcon Classes="ico" Kind="plus"/></Button>
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" Margin="4,0,0,10">
+                <TextBlock x:Name="QueueTitle" Classes="h2" Text="플레이리스트" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <Button Grid.Column="1" x:Name="ShuffleButton" Classes="iconbtn" Width="30" Height="30" ToolTip.Tip="셔플"><local:PhIcon x:Name="ShuffleIcon" Classes="ico" Width="20" Height="20" Kind="shuffle"/></Button>
+                <Button Grid.Column="2" x:Name="RepeatButton" Classes="iconbtn" Width="30" Height="30" ToolTip.Tip="반복"><local:PhIcon x:Name="RepeatIcon" Classes="ico" Width="20" Height="20" Kind="repeat"/></Button>
+                <Button Grid.Column="3" x:Name="QueueAddButton" Classes="iconbtn" Width="30" Height="30" ToolTip.Tip="파일 추가"><local:PhIcon Classes="ico" Width="18" Height="18" Kind="cd:add"/></Button>
+                <Button Grid.Column="4" x:Name="QueueMenuButton" Classes="iconbtn" Width="30" Height="30" ToolTip.Tip="플레이리스트 파일로 저장 · 불러오기">
+                  <local:PhIcon Classes="ico" Width="18" Height="18" Kind="cd:kebab-vertical"/>
+                  <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem x:Name="QueueSaveItem" Header="파일로 저장…"/>
+                      <MenuItem x:Name="QueueOpenItem" Header="파일에서 불러오기…"/>
+                    </MenuFlyout>
+                  </Button.Flyout>
+                </Button>
+                <Button Grid.Column="5" x:Name="QueueCollapseButton" Classes="iconbtn" Width="30" Height="30" ToolTip.Tip="플레이리스트 접기 (Q)">
+                  <local:PhIcon Classes="ico" Width="18" Height="18" Kind="cd:triangle-outline-right"/>
+                </Button>
               </Grid>
-              <Button DockPanel.Dock="Bottom" x:Name="QueueClearButton" Classes="ghost" Content="대기열 비우기" HorizontalAlignment="Stretch"
+              <Button DockPanel.Dock="Bottom" x:Name="QueueClearButton" Classes="ghost" Content="플레이리스트 비우기" HorizontalAlignment="Stretch"
                       HorizontalContentAlignment="Center" Margin="0,10,0,0"/>
               <Grid>
-                <TextBlock x:Name="QueueEmpty" Classes="muted" Text="대기열이 비어 있습니다." HorizontalAlignment="Center" Margin="0,40"/>
-                <ListBox x:Name="QueueList" Background="Transparent" Padding="0">
+                <Border x:Name="QueueEmpty" CornerRadius="12" BorderThickness="2" BorderBrush="{DynamicResource BorderSoftBrush}"
+                        Background="Transparent" Margin="0,4" Padding="16,24" VerticalAlignment="Top">
+                  <StackPanel Spacing="8">
+                    <local:PhIcon Kind="cd:device-camera-video" Width="32" Height="32" HorizontalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
+                    <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center"
+                               Text="동영상 · 링크 · 파일(txt · 엑셀 등)을&#10;여기로 끌어다 놓거나&#10;Ctrl+V 로 붙여 넣으세요"/>
+                  </StackPanel>
+                </Border>
+                <ListBox x:Name="QueueList" Classes="plist" Background="Transparent" Padding="0">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="local:PlayItem">
-                      <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent">
-                        <local:PhIcon Classes="ico" Width="22" Height="22" Kind="{Binding NowIcon}" Margin="0,0,10,0"
-                                      Foreground="{StaticResource AccentBrush}"/>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding Title}" FontWeight="{Binding TitleWeight}" TextTrimming="CharacterEllipsis"/>
+                      <Border Classes="qrow" Classes.now="{Binding IsCurrent}">
+                      <Grid ColumnDefinitions="Auto,Auto,*,Auto" Background="Transparent">
+                        <Border Classes="selbar" Width="3" Height="28" CornerRadius="2" Margin="-4,0,8,0"
+                                Background="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                        <local:PhIcon Grid.Column="1" Classes="ico rowico" Width="22" Height="22" Kind="{Binding NowIcon}" Margin="0,0,10,0"/>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                          <TextBlock Classes="qtitle" Text="{Binding Title}" FontWeight="{Binding TitleWeight}" TextTrimming="CharacterEllipsis"
+                                     ToolTip.Tip="{Binding Path}"/>
                           <TextBlock Classes="muted" FontSize="11" Text="{Binding Dir}" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
-                        <Button Grid.Column="2" Classes="iconbtn" Width="28" Height="28" Tag="{Binding}"
-                                Click="OnQueueRemoveClick" ToolTip.Tip="대기열에서 제거">
-                          <local:PhIcon Classes="ico" Width="16" Height="16" Kind="x"/>
+                        <Button Grid.Column="3" Classes="iconbtn" Width="28" Height="28" Tag="{Binding}"
+                                Click="OnQueueRemoveClick" ToolTip.Tip="플레이리스트에서 제거">
+                          <local:PhIcon Classes="ico" Width="16" Height="16" Kind="cd:close"/>
                         </Button>
                       </Grid>
+                      </Border>
                     </DataTemplate>
                   </ListBox.ItemTemplate>
                 </ListBox>
@@ -285,7 +367,6 @@
                     <ComboBoxItem Content="다크"/>
                   </ComboBox>
                 </Grid>
-                <CheckBox x:Name="ShowQueueCheck" Content="재생 화면 오른쪽에 대기열 보이기"/>
               </StackPanel>
             </Border>
 
@@ -295,7 +376,7 @@
                 <CheckBox x:Name="ResumeCheck" Content="이전에 보던 위치부터 이어서 재생"/>
                 <CheckBox x:Name="SaveRecentCheck" Content="최근 재생 기록 저장 (끄면 기록을 남기지 않고 지금까지의 기록도 지움)"/>
                 <CheckBox x:Name="AutoNextCheck" Content="끝나면 다음 영상 자동 재생"/>
-                <CheckBox x:Name="AutoFolderCheck" Content="파일을 열면 같은 폴더의 영상도 대기열에 추가"/>
+                <CheckBox x:Name="AutoFolderCheck" Content="파일을 열면 같은 폴더의 영상도 플레이리스트에 추가"/>
                 <Grid ColumnDefinitions="200,220">
                   <TextBlock Text="방향키 이동 간격" VerticalAlignment="Center"/>
                   <ComboBox Grid.Column="1" x:Name="SeekCombo" HorizontalAlignment="Stretch">
@@ -380,9 +461,9 @@
                   </ComboBox>
                 </Grid>
                 <CheckBox x:Name="YtH264Check" Content="H.264 화질 우선 (4K 영상이 끊기는 PC 용, 최대 1080p)"/>
-                <CheckBox x:Name="SkipSponsorCheck" Content="영상 속 광고 · 홍보 구간 자동 건너뛰기 (SponsorBlock)"/>
+                <CheckBox x:Name="SkipSponsorCheck" Content="영상 속 협찬 · 홍보 구간 자동 건너뛰기 (SponsorBlock)"/>
                 <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                           Text="유튜브 링크를 끌어다 놓거나 Ctrl+V 로 붙여 넣으면 바로 재생합니다 (Ctrl+Shift+V 는 대기열에 추가). 재생 중에는 톱니바퀴 메뉴에서 화질 · 오디오 트랙 · 자막 · 자동 번역을 바로 바꿀 수 있습니다. 영상 주소는 yt-dlp(공개 프로그램)로 얻습니다."/>
+                           Text="유튜브 링크를 끌어다 놓거나 Ctrl+V 로 붙여 넣으면 바로 재생합니다 (Ctrl+Shift+V 는 플레이리스트에 추가). 재생 중에는 톱니바퀴 메뉴에서 화질 · 오디오 트랙 · 자막 · 자동 번역을 바로 바꿀 수 있습니다. 영상 주소는 yt-dlp(공개 프로그램)로 얻습니다."/>
               </StackPanel>
             </Border>
 
@@ -408,6 +489,15 @@
                   <Button x:Name="BrowseShotButton" Grid.Column="1" Classes="ghost" Content="찾아보기…" Margin="8,0,0,0"/>
                 </Grid>
                 <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="캡처한 화면을 저장할 폴더입니다. 재생 중 P 키, 아래 카메라 버튼, 전체 화면 오른쪽 위 카메라 버튼으로 캡처합니다."/>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="종료"/>
+                <CheckBox x:Name="KeepPlaylistCheck" Content="종료 시 플레이리스트 저장 (다음 실행 때 그대로 보여 줌)"/>
+                <CheckBox x:Name="KeepUrlListCheck" Content="종료 시 URL 리스트 저장 (미니 브라우저, 다음 실행 때 그대로 보여 줌)"/>
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="체크하지 않으면 프로그램을 끌 때 리스트를 비웁니다. 두 리스트는 따로 정할 수 있습니다."/>
               </StackPanel>
             </Border>
 

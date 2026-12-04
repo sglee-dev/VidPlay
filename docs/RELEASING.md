@@ -2,7 +2,8 @@
 
 ## 릴리스 절차
 
-1. `Directory.Build.props` 의 `<Version>` 을 올립니다. (예: `0.1.0` → `0.2.0`, [SemVer](https://semver.org/lang/ko/))
+1. `Directory.Build.props` 의 `<VersionPrefix>` 가 이번에 낼 버전인지 확인합니다. (예: `0.1.1`, [SemVer](https://semver.org/lang/ko/))
+   개발 중에는 이 번호 뒤에 빌드 번호가 붙어 `0.1.1-dev.20` 으로 빌드됩니다(아래 '빌드 번호').
 2. `CHANGELOG.md` 의 `## [Unreleased]` 아래 내용을 `## [0.2.0] - YYYY-MM-DD` 로 옮깁니다.
    **이 항목이 그대로 GitHub Release 노트가 됩니다.**
 3. 커밋하고 push 한 뒤 태그를 push 합니다.
@@ -15,12 +16,22 @@
    ```
 
 4. GitHub Actions(`.github/workflows/release.yml`) 가 자동으로
-   - 태그와 `<Version>` 이 같은지 확인하고 (다르면 실패)
+   - 태그와 `<VersionPrefix>` 가 같은지 확인하고 (다르면 실패)
    - 테스트 → 게시 → Inno Setup 으로 `VidPlay-Setup-0.2.0.exe` 를 만들고
    - Release `v0.2.0` 을 만들어 설치 파일을 붙입니다.
 5. Actions 탭에서 성공했는지, Releases 에 설치 파일이 붙었는지 확인합니다.
+6. **바로 `<VersionPrefix>` 를 다음 버전(예: `0.1.2`)으로 올려 커밋합니다.** 그대로 두면 이후 개발 빌드가 `0.1.1-dev.N` 이 되어 방금 낸 정식 0.1.1 을 '새 버전' 으로 잘못 알립니다.
 
 > main 에 push 하거나 PR 을 열어도 같은 빌드가 돌고, 설치 파일은 Actions 의 *Artifacts* 에서 받을 수 있습니다. (Release 는 만들지 않음)
+
+## 빌드 번호 (정식 릴리스 전 개발 빌드)
+
+- 개발 중 빌드는 모두 `<VersionPrefix>-dev.<빌드 번호>` 입니다 (예: `0.1.1-dev.20`). 빌드 번호는 **git 커밋 수**라서 같은 커밋이면 어느 PC 에서 빌드해도 같은 번호가 나오고, 번호로 어느 소스인지 찾을 수 있습니다 (`git rev-list --count HEAD`).
+- 앱 창 왼쪽 위 제목 옆과 설정의 업데이트 카드에 `Ver 0.1.1 · Build 20` 처럼 보입니다. 파일 버전(탐색기 속성)은 `0.1.1.20`.
+- 지금 커밋에 `v<VersionPrefix>` 태그가 붙어 있으면 빌드 번호 없이 정식 버전(`0.1.1`)으로 빌드됩니다 — 태그 push 로 Actions 가 만드는 릴리스가 이것입니다.
+- 개발 빌드는 같은 번호의 정식 버전이 나오면 그것을 업데이트로 받습니다 (`0.1.1-dev.20` → `0.1.1`).
+- 정식 릴리스를 내고 나면 **바로** `<VersionPrefix>` 를 다음 버전(예: `0.1.2`)으로 올려 둡니다 (릴리스 절차 6).
+- git 이 없는 곳에서 빌드하면 빌드 번호는 0 입니다.
 
 ### 로컬에서 설치 파일만 만들기
 

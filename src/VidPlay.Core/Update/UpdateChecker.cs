@@ -34,6 +34,13 @@ public static class UpdateChecker
 
     public static bool IsNewer(Version latest, Version current) => latest > current;
 
+    /// <summary>
+    /// 개발 빌드(<paramref name="currentIsDev"/>, 예: 0.1.1-dev.20)는 같은 번호의 정식 버전(0.1.1)보다 앞이다
+    /// → 정식 0.1.1 이 나오면 업데이트로 받는다.
+    /// </summary>
+    public static bool IsNewer(Version latest, Version current, bool currentIsDev) =>
+        latest > current || (currentIsDev && latest == current);
+
     /// <summary>내려받기 주소는 이 저장소의 릴리스 파일(https://github.com/...)만 허용한다.</summary>
     public static bool IsTrustedDownloadUrl(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var u)

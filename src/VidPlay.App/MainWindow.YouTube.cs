@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using LibVLCSharp.Shared;
 using VidPlay.Core;
+using VidPlay.Core.Browser;
 using VidPlay.Core.Online;
 using VidPlay.Core.Subtitles;
 using SubtitleTrack = VidPlay.Core.Subtitles.SubtitleTrack;
@@ -34,16 +35,16 @@ public partial class MainWindow
     private ChunkedRelay Relay => _relay ??= new ChunkedRelay();
 
     private PlayItem? CurrentItem => _index >= 0 && _index < _queue.Count ? _queue[_index] : null;
-    private YtVideo? CurrentYt => CurrentItem is { IsYouTube: true } it ? it.Yt : null;
+    private YtVideo? CurrentYt => CurrentItem is { IsOnline: true } it ? it.Yt : null;
 
     // ======================================================================
     // 링크 열기 (끌어놓기 · 붙여넣기)
     // ======================================================================
 
-    /// <summary>글 안의 유튜브 링크를 모두 대기열에 넣고 재생한다. 링크가 없으면 false.</summary>
+    /// <summary>글 안의 동영상 링크(유튜브 · 다른 동영상 사이트)를 모두 대기열에 넣고 재생한다. 링크가 없으면 false.</summary>
     private bool OpenLinks(string? text, bool append)
     {
-        var urls = YouTubeLink.FindAll(text);
+        var urls = VideoSites.FindAll(text);
         if (urls.Count == 0) return false;
         OpenPaths(urls, append, explicitFiles: true);
         return true;
@@ -51,18 +52,18 @@ public partial class MainWindow
 
     // 클립보드 · 끌어놓기의 옛 API 경고 (Avalonia 11.x 에서는 그대로 동작)
 #pragma warning disable CS0618
-    /// <summary>Ctrl+V: 클립보드의 유튜브 링크 재생. Ctrl+Shift+V: 대기열 뒤에 추가.</summary>
+    /// <summary>Ctrl+V: 클립보드의 동영상 링크 재생. Ctrl+Shift+V: 대기열 뒤에 추가.</summary>
     private async Task PasteLinksAsync(bool append)
     {
         var cb = Clipboard;
         if (cb == null) return;
         string? text = null;
         try { text = await cb.GetTextAsync(); } catch { }
-        if (!OpenLinks(text, append && _queue.Count > 0)) ShowToast("x", "클립보드에 유튜브 링크가 없습니다");
+        if (!OpenLinks(text, append && _queue.Count > 0)) ShowToast("x", "클립보드에 동영상 링크가 없습니다");
     }
 
     /// <summary>끌어놓은 데이터에서 글(링크)을 꺼낸다. 브라우저마다 담는 형식이 달라 여러 개를 본다.</summary>
-    private static string? DroppedText(IDataObject data)
+    internal static string? DroppedText(IDataObject data)
     {
         var parts = new List<string>();
         try { if (data.GetText() is { Length: > 0 } t) parts.Add(t); } catch { }
@@ -128,19 +129,55 @@ public partial class MainWindow
         }
     }
 
-    private async Task<bool> ConfirmAsync(string title, string message, string okText)
+    private Task<bool> ConfirmAsync(string title, string message, string okText) => ConfirmDialogAsync(this, title, message, okText);
+
+    private bool _unsupportedOpen;
+
+    /// <summary>
+    /// 유튜브가 아닌 사이트 영상을 열지 못했을 때: '지원하지 않는 형식입니다' 창 (이유 한 줄과 함께).
+    /// 그 영상은 플레이리스트에서 뺀다.
+    /// </summary>
+    private async void ShowUnsupportedSite(PlayItem item, string reason)
+    {
+        Program.Log($"[online] {item.Site} 재생 실패: {reason}");
+        // 재생할 수 없는 영상은 플레이리스트에서 빼고, 재생 중이던 것이면 처음 화면으로
+        int i = _queue.IndexOf(item);
+        if (i >= 0)
+        {
+            bool current = i == _index;
+            _queue.RemoveAt(i);
+            if (current) { _mp.Stop(); ResetToIdle(); }
+            else if (i < _index) _index--;
+        }
+        if (_unsupportedOpen) return;
+        _unsupportedOpen = true;
+        try
+        {
+            var why = reason == "지원하지 않는 형식입니다" ? "" : $"\n이유: {reason}";
+            Window owner = _browser is { IsActive: true } b ? b : this;   // 미니 브라우저에서 눌렀으면 그 창 위에
+            await ConfirmDialogAsync(owner, "지원하지 않는 형식",
+                $"지원하지 않는 형식입니다.\n\n{item.Site} 영상을 영상플레이어에서 재생하지 못했습니다.{why}",
+                "확인", cancelText: null);
+        }
+        catch (Exception ex) { Program.Log("[online] dialog " + ex.Message); }
+        finally { _unsupportedOpen = false; }
+    }
+
+    /// <summary>확인 / 취소 두 버튼이 있는 작은 창 (<paramref name="cancelText"/> 가 null 이면 확인 버튼만). 다른 창(미니 브라우저)에서도 쓴다.</summary>
+    internal static async Task<bool> ConfirmDialogAsync(Window owner, string title, string message, string okText, string? cancelText = "취소")
     {
         var dlg = new Window
         {
             Title = title, Width = 460, SizeToContent = SizeToContent.Height, CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
-            FontFamily = FontFamily, Icon = Icon,
+            FontFamily = owner.FontFamily, Icon = owner.Icon,
+            CanMinimize = false, CanMaximize = false,   // 작은 안내 창: 닫기 버튼만
         };
         dlg.Bind(BackgroundProperty, dlg.GetResourceObservable("BgBrush"));
         bool result = false;
         var ok = new Button { Content = okText, MinWidth = 90 };
         ok.Classes.Add("primary");
-        var cancel = new Button { Content = "취소", MinWidth = 90 };
+        var cancel = new Button { Content = cancelText, MinWidth = 90, IsVisible = cancelText != null };
         cancel.Classes.Add("ghost");
         ok.Click += (_, _) => { result = true; dlg.Close(); };
         cancel.Click += (_, _) => dlg.Close();
@@ -156,7 +193,7 @@ public partial class MainWindow
             },
         };
         dlg.KeyDown += (_, e) => { if (e.Key == Key.Escape) dlg.Close(); else if (e.Key == Key.Enter) { result = true; dlg.Close(); } };
-        await dlg.ShowDialog(this);
+        await dlg.ShowDialog(owner);
         return result;
     }
 
@@ -164,7 +201,10 @@ public partial class MainWindow
     // 재생
     // ======================================================================
 
-    /// <summary>대기열의 유튜브 항목을 재생한다. 정보가 없거나 오래됐으면 yt-dlp 로 새로 얻는다.</summary>
+    /// <summary>
+    /// 대기열의 온라인 영상(유튜브 · 다른 동영상 사이트)을 재생한다. 정보가 없거나 오래됐으면 yt-dlp 로 새로 얻는다.
+    /// 유튜브만의 기능(협찬 · 홍보 구간 건너뛰기)은 유튜브에서만.
+    /// </summary>
     private async void PlayYouTube(PlayItem item, long seekMs)
     {
         _ytCts?.Cancel();
@@ -178,16 +218,16 @@ public partial class MainWindow
 
         bool Stale() => cts.IsCancellationRequested || CurrentItem != item;
 
-        if (!await EnsureYtDlpAsync()) { if (!Stale()) ShowToast("x", "yt-dlp 가 없어 유튜브를 재생할 수 없습니다"); return; }
+        if (!await EnsureYtDlpAsync()) { if (!Stale()) ShowToast("x", "yt-dlp 가 없어 온라인 영상을 재생할 수 없습니다"); return; }
         if (Stale()) return;
 
         if (!item.YtFresh)
         {
             BufferBox.IsVisible = true;
-            BufferText.Text = "유튜브 영상 정보를 가져오는 중…";
+            BufferText.Text = $"{item.Site} 영상 정보를 가져오는 중…";
             try
             {
-                var yt = await Task.Run(() => YtDlp.ResolveAsync(item.Path, cts.Token));
+                var yt = await Task.Run(() => YtDlp.ResolveAsync(VideoSites.PlayUrl(item.Path), cts.Token));
                 item.Yt = yt;
                 item.ResolvedAt = DateTime.UtcNow;
             }
@@ -196,7 +236,8 @@ public partial class MainWindow
             {
                 if (Stale()) return;
                 BufferBox.IsVisible = false;
-                ShowToast("x", ex.Message);
+                if (item.IsYouTube) ShowToast("x", ex.Message);
+                else ShowUnsupportedSite(item, ex.Message);   // 다른 사이트: yt-dlp 가 못 여는 영상이면 안내 창
                 return;
             }
             if (Stale()) return;
@@ -208,19 +249,25 @@ public partial class MainWindow
         if (_settings.SaveRecent) _settings.OnlineTitles[item.Path] = v.Title;
         SaveSettings();
         OverlayTitle.Text = v.Title;
-        Title = v.Title + " - VidPlay";
+        SetWindowTitle(v.Title);
         if (PagePlayer.IsVisible) PageTitle.Text = v.Title;
         RefreshRecent();
 
         var choice = YtPick.Choose(v, AutoHeight(_ytMaxHeight), _settings.YouTubePreferH264, _ytAudioLang);
-        if (choice == null) { BufferBox.IsVisible = false; ShowToast("x", "재생할 수 있는 형식이 없습니다"); return; }
+        if (choice == null)
+        {
+            BufferBox.IsVisible = false;
+            if (item.IsYouTube) ShowToast("x", "재생할 수 있는 형식이 없습니다");
+            else ShowUnsupportedSite(item, "재생할 수 있는 형식이 없습니다");
+            return;
+        }
 
         // 영상 크기를 미리 알고 있으니 창 모양을 먼저 맞춘다.
         if (choice.Video.Width > 0 && choice.Video.Height > 0) ApplyVideoShape(choice.Video.Width, choice.Video.Height);
 
         StartStream(v, choice, seekMs, quietSeek: false);
 
-        if (_settings.SkipSponsors) _ = LoadSkipSegmentsAsync(item, v.Id);
+        if (_settings.SkipSponsors && item.IsYouTube) _ = LoadSkipSegmentsAsync(item, v.Id);   // 협찬 구간 정보는 유튜브만
 
         var cap = YtPick.PickCaption(v, _settings.YouTubeSubMode, "ko");
         if (cap != null) await LoadYtCaptionAsync(cap, quiet: true);
@@ -273,6 +320,13 @@ public partial class MainWindow
         {
             if (CurrentItem != item || _ytChoice != c) return;
             var opts = new List<string> { ":network-caching=3000", ":http-reconnect" };
+            bool youTube = item?.IsYouTube == true;
+            if (!youTube)
+            {
+                // 다른 사이트: yt-dlp 가 알려 준 머리말(User-Agent · Referer)을 그대로 보내야 스트림을 주는 곳이 있다
+                if (!string.IsNullOrEmpty(v.UserAgent)) opts.Add(":http-user-agent=" + v.UserAgent);
+                if (!string.IsNullOrEmpty(v.Referer)) opts.Add(":http-referrer=" + v.Referer);
+            }
             Uri src;
             if (UseHls(v))
             {
@@ -287,11 +341,13 @@ public partial class MainWindow
             {
                 // HLS 가 없으면: 영상 · 소리를 따로 받아(input-slave) 맞춘다. 유튜브는 한 번에 받는 요청을 느리게 보내므로
                 // 이 PC 안의 중계기가 2MB 구간으로 나눠 미리 받아 넘긴다.
-                string Via(YtFormat f) => f.IsHls ? f.Url : Relay.Register(f.Url, v.UserAgent);
+                // (중계기는 유튜브의 느린 전송 때문에 둔 것이라 다른 사이트는 주소를 바로 연다)
+                string Via(YtFormat f) => f.IsHls || !youTube ? f.Url : Relay.Register(f.Url, v.UserAgent);
                 if (c.Audio != null) opts.Add(":input-slave=" + Via(c.Audio));
                 src = new Uri(Via(c.Video));
             }
             _lastStartHls = UseHls(v); _streamStartedAt = DateTime.UtcNow;
+            UpdateQualityBadge();
             Trace.WriteLine($"[yt] play {(UseHls(v) ? "HLS" : "separate")} maxH={_ytMaxHeight} audio={_ytAudioLang} opts={string.Join(" ", opts.Where(o => !o.Contains("http")))}");
             using (var media = new Media(_libVLC, src, opts.ToArray()))
                 _mp.Play(media);
@@ -333,7 +389,7 @@ public partial class MainWindow
     private bool RetryWithoutHlsIfInstantEnd()
     {
         var item = CurrentItem;
-        if (item is not { IsYouTube: true } || item.Yt == null || !_lastStartHls || item.HlsFailed) return false;
+        if (item is not { IsOnline: true } || item.Yt == null || !_lastStartHls || item.HlsFailed) return false;
         if (DateTime.UtcNow - _streamStartedAt > TimeSpan.FromSeconds(15) || _mp.Time > 2000) return false;
         item.HlsFailed = true;
         Trace.WriteLine("[yt] HLS ended immediately -> retry with separate streams");
@@ -366,7 +422,7 @@ public partial class MainWindow
     private bool RetryYouTubeAfterError()
     {
         var item = CurrentItem;
-        if (item is not { IsYouTube: true } || _ytRetried) return false;
+        if (item is not { IsOnline: true } || _ytRetried) return false;
         Trace.WriteLine($"[yt] 재생 오류 → 정보를 다시 받아 재시도 (t={CurrentTime()})");
         _ytRetried = true;
         item.Yt = null;
@@ -410,7 +466,7 @@ public partial class MainWindow
         var segs = await Task.Run(() => SponsorBlock.FetchAsync(videoId));
         if (CurrentItem != item) return;
         _skipSegs = segs;
-        if (segs.Count > 0) ShowToast("skip-forward-fill", $"광고 · 홍보 구간 {segs.Count}곳은 자동으로 건너뜁니다");
+        if (segs.Count > 0) ShowToast("skip-forward-fill", $"협찬 · 홍보 구간 {segs.Count}곳은 자동으로 건너뜁니다");
     }
 
     /// <summary>재생 위치가 광고 · 홍보 구간에 들어오면 구간 끝으로 넘긴다 (OnTick 에서 부른다).</summary>

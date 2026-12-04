@@ -57,6 +57,19 @@ public class UpdateCheckerTests
         if (ok) Assert.Equal(new Version(a, b, c), v);
     }
 
+    [Theory]
+    [InlineData("0.1.1", "0.1.1-dev.20", true)]    // 개발 빌드는 같은 번호의 정식 버전을 받는다
+    [InlineData("0.1.0", "0.1.1-dev.20", false)]   // 예전 정식 버전은 받지 않는다
+    [InlineData("0.2.0", "0.1.1-dev.20", true)]
+    [InlineData("0.1.1", "0.1.1", false)]          // 정식끼리 같은 번호면 받지 않는다
+    [InlineData("0.1.2", "0.1.1", true)]
+    public void IsNewer_DevBuilds(string latest, string current, bool expected)
+    {
+        UpdateChecker.TryParseVersion(latest, out var l);
+        UpdateChecker.TryParseVersion(current, out var c);
+        Assert.Equal(expected, UpdateChecker.IsNewer(l, c, current.Contains('-')));
+    }
+
     [Fact]
     public void ParseRelease_PicksInstallerAsset()
     {

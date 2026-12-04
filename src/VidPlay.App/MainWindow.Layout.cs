@@ -194,6 +194,7 @@ public partial class MainWindow
         _videoW = w; _videoH = h;
         UpdateFill();
         ApplySubtitleStyle();
+        UpdateQualityBadge();
         if (!changed) return;
 
         if (_mini) { SizeMini(); return; }
@@ -342,9 +343,10 @@ public partial class MainWindow
     // ---------- 부드럽게 보이기 · 숨기기 ----------
     // 영상 위 컨트롤: 0.5초 동안 서서히 흐려지며 살짝 아래로(아래 막대) / 다시 떠오르며 나타남.
     // 사이드바 · 대기열(폭), 제목 줄(높이): 흐려지면서 크기도 서서히 줄어 영상이 천천히 커진다.
-    private static readonly TimeSpan FadeTime = TimeSpan.FromMilliseconds(500);   // 숨길 때 (천천히)
-    private static readonly TimeSpan ShowTime = TimeSpan.FromMilliseconds(180);   // 보일 때 (빠르게)
+    private static readonly TimeSpan FadeTime = TimeSpan.FromMilliseconds(450);   // 숨길 때 (천천히)
+    private static readonly TimeSpan ShowTime = TimeSpan.FromMilliseconds(260);   // 보일 때 (빠르게 시작해 부드럽게 멈춤)
     private static readonly Easing Smooth = new SineEaseInOut();   // 시작과 끝이 가장 완만한 곡선
+    private static readonly Easing SmoothOut = new CubicEaseOut();   // 나타날 때: 빨리 나와 천천히 자리 잡음
     private const double TopBarMinHeight = 64;   // MainWindow.axaml 의 TopBar MinHeight
     private readonly Dictionary<Control, int> _fadeSerial = new();
     private readonly Dictionary<Control, double> _naturalSize = new();
@@ -380,12 +382,15 @@ public partial class MainWindow
 
         // 시작 상태를 바로(전환 없이) 맞춘다.
         c.Transitions = null;
-        var slide = c == BottomBar ? EnsureSlide(c) : null;
+        // 아래 막대와 설정 · 정보 화면은 살짝 아래에서 올라오며 나타난다
+        bool page = c == PageSettings || c == PageAbout;
+        var slide = c == BottomBar || page ? EnsureSlide(c) : null;
+        double slideFrom = page ? 14 : 20;
         if (show && !c.IsVisible)
         {
             c.Opacity = 0;
             SetAxisSize(c, axis, 0);
-            if (slide != null) { slide.Transitions = null; slide.Y = 20; }
+            if (slide != null) { slide.Transitions = null; slide.Y = slideFrom; }
             c.IsVisible = true;
         }
         else if (!show && axis != Axis.None)
@@ -395,9 +400,9 @@ public partial class MainWindow
             SetAxisSize(c, axis, cur);
         }
 
-        c.Transitions = MakeTransitions(axis, show ? ShowTime : FadeTime);
+        c.Transitions = MakeTransitions(axis, show ? ShowTime : FadeTime, show ? SmoothOut : Smooth);
         var dur = show ? ShowTime : FadeTime;
-        if (slide != null) slide.Transitions = new Transitions { new DoubleTransition { Property = TranslateTransform.YProperty, Duration = dur, Easing = Smooth } };
+        if (slide != null) slide.Transitions = new Transitions { new DoubleTransition { Property = TranslateTransform.YProperty, Duration = dur, Easing = show ? SmoothOut : Smooth } };
         if (axis != Axis.None) _chromeAnimating++;
 
         // 다음 프레임에 목표 값으로 → 전환이 일어난다.
@@ -406,7 +411,7 @@ public partial class MainWindow
             if (_fadeSerial[c] != serial) return;
             c.Opacity = show ? 1 : 0;
             if (axis != Axis.None) SetAxisSize(c, axis, show ? (_naturalSize.TryGetValue(c, out var s) ? s : 64) : 0);
-            if (slide != null) slide.Y = show ? 0 : 20;
+            if (slide != null) slide.Y = show ? 0 : slideFrom;
         }, DispatcherPriority.Render);
 
         DispatcherTimer.RunOnce(() =>
@@ -423,11 +428,11 @@ public partial class MainWindow
         }, dur + TimeSpan.FromMilliseconds(30));
     }
 
-    private static Transitions MakeTransitions(Axis axis, TimeSpan dur)
+    private static Transitions MakeTransitions(Axis axis, TimeSpan dur, Easing ease)
     {
-        var t = new Transitions { new DoubleTransition { Property = Visual.OpacityProperty, Duration = dur, Easing = Smooth } };
-        if (axis == Axis.Width) t.Add(new DoubleTransition { Property = Layoutable.WidthProperty, Duration = dur, Easing = Smooth });
-        if (axis == Axis.Height) t.Add(new DoubleTransition { Property = Layoutable.HeightProperty, Duration = dur, Easing = Smooth });
+        var t = new Transitions { new DoubleTransition { Property = Visual.OpacityProperty, Duration = dur, Easing = ease } };
+        if (axis == Axis.Width) t.Add(new DoubleTransition { Property = Layoutable.WidthProperty, Duration = dur, Easing = ease });
+        if (axis == Axis.Height) t.Add(new DoubleTransition { Property = Layoutable.HeightProperty, Duration = dur, Easing = ease });
         return t;
     }
 
@@ -513,7 +518,7 @@ public partial class MainWindow
 
         double workH = area.Height / s;
         double railW = Rail.IsVisible ? Rail.Bounds.Width : 0;
-        double queueW = QueuePanel.IsVisible ? QueuePanel.Width : 0;
+        double queueW = QueuePanel.IsVisible ? QueuePanel.Width : QueueStrip.IsVisible ? QueueStrip.Width : 0;
         // 영상 위·아래의 막대(제목 줄 등) 높이 = 창 높이 − 영상 영역 높이
         double chromeH = Overlay.Bounds.Height > 0 ? Math.Max(0, ClientSize.Height - Overlay.Bounds.Height) : 60;
 
@@ -551,13 +556,12 @@ public partial class MainWindow
         {
             _portraitQueue = !_portraitQueue;
             // 대기열 폭은 고정값(330)으로: 접히는 애니메이션 중에 읽으면 중간 값이 나와 창 폭이 틀어진다.
-            double qw = _naturalSize.TryGetValue(QueuePanel, out var nq) && nq > 0 ? nq : 330;
+            double qw = (_naturalSize.TryGetValue(QueuePanel, out var nq) && nq > 0 ? nq : 330) - QueueStrip.Width;   // 접으면 좁은 띠가 남는다
             MoveWindow(Width + (_portraitQueue ? qw : -qw), Height, null);
         }
         else
         {
             _settings.ShowQueue = !_settings.ShowQueue;
-            ShowQueueCheck.IsChecked = _settings.ShowQueue;
             // 가로 영상: 대기열(폭 330)을 접거나 펴면 영상 영역 비율이 바뀌어 좌우에 검은 여백이 생긴다 → 창을 다시 맞춘다
             if (_videoW > 0 && !IsPortraitVideo && !_fullscreen && !_mini && WindowState == WindowState.Normal)
                 DispatcherTimer.RunOnce(FitLandscape, TimeSpan.FromMilliseconds(80));
@@ -576,12 +580,13 @@ public partial class MainWindow
     }
 
     /// <summary>영상 영역이 좁으면(세로 배치 등) 덜 쓰는 버튼을 숨겨 컨트롤 막대가 넘치지 않게 한다.</summary>
+    // 제목 줄의 전체 화면 버튼(TitleFullButton)은 재생 여부 · 창 크기와 상관없이 늘 보인다.
     private void UpdateControlVisibility()
     {
         double w = Overlay.Bounds.Width;
         bool narrow = w > 0 && w < 700;        // 세로 영상 배치 등
         bool veryNarrow = w > 0 && w < 440;
-        foreach (var c in new Control[] { SubButton, SpeedButton, GearButton, QueueButton })
+        foreach (var c in new Control[] { SubButton, SpeedButton, GearButton })
             c.IsVisible = !_mini;
         // 좁을 때: 스크린샷 · 극장 · 챕터 · 볼륨 막대 · 아래 전체 화면 버튼(오른쪽 위에 같은 버튼이 있음)을 숨긴다.
         ShotButton.IsVisible = !_mini && !narrow;
@@ -590,6 +595,7 @@ public partial class MainWindow
         VolBar.IsVisible = !_mini && !narrow;
         FullButton.IsVisible = !_mini && !narrow;
         RightSep1.IsVisible = !_mini;
+        UpdateQualityBadge();
         RightSep2.IsVisible = !_mini && !veryNarrow;
         LeftSep.IsVisible = !veryNarrow;
         MiniButton.IsVisible = !veryNarrow || _mini;

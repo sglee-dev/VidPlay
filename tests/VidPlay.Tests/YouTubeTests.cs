@@ -221,7 +221,9 @@ public class YtDlpTests
     [InlineData("WARNING: x\nERROR: [youtube] aqz-KE-bpKQ: Private video. Sign in if you've been granted access", "비공개 영상입니다")]
     [InlineData("ERROR: [youtube] aqz-KE-bpKQ: Video unavailable", "볼 수 없는 영상입니다")]
     [InlineData("ERROR: [youtube] aqz-KE-bpKQ: Something odd", "Something odd")]
-    [InlineData("", "유튜브 영상 정보를 가져오지 못했습니다")]
+    [InlineData("", "영상 정보를 가져오지 못했습니다")]
+    [InlineData("ERROR: Unsupported URL: https://example.com/x", "지원하지 않는 형식입니다")]
+    [InlineData("ERROR: [vimeo] 123: The web client only works when logged-in. Use --cookies", "로그인이 필요한 영상이라 재생할 수 없습니다")]
     public void ErrorMessage(string stderr, string expected) => Assert.Equal(expected, YtDlp.ErrorMessage(stderr));
 
     [Theory]

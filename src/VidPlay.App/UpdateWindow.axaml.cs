@@ -27,7 +27,7 @@ public partial class UpdateWindow : Window
         _http = http;
 
         TitleText.Text = $"새 버전 {release.Tag} 이(가) 있습니다";
-        SubText.Text = $"현재 버전 {current.ToString(3)}";
+        SubText.Text = $"현재 {AppVersion.Label}";
         NotesText.Text = CleanNotes(release.Notes);
         SkipButton.IsVisible = offerSkip;
         if (release.AssetUrl == null)

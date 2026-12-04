@@ -62,11 +62,36 @@ public sealed class AppSettings
     /// <summary>최근 재생 기록을 남길지. 기본은 남기지 않음(설정에서 켤 수 있다).</summary>
     public bool SaveRecent { get; set; } = false;
 
+    // --- 미니 브라우저 ---
+    /// <summary>오른쪽 URL 리스트 (주소와 페이지 제목).</summary>
+    public List<BrowserUrl> BrowserUrls { get; set; } = new();
+    /// <summary>미니 브라우저 창을 다른 창보다 항상 위에 둔다.</summary>
+    public bool BrowserTopmost { get; set; } = true;
+    /// <summary>팝업 · 추적 차단.</summary>
+    public bool BrowserShield { get; set; } = true;
+    /// <summary>uBlock Origin Lite 받기: 0=아직 묻지 않음, 1=받기로 함, 2=받지 않기로 함</summary>
+    public int BrowserUBlockChoice { get; set; } = 0;
+    /// <summary>브라우저 프로필에 등록해 둔 uBlock Origin Lite 버전 (바뀌면 다시 등록).</summary>
+    public string BrowserUBlockRegistered { get; set; } = "";
+    public bool BrowserShowList { get; set; } = true;
+    public string BrowserLastUrl { get; set; } = "";
+    /// <summary>창 위치 · 크기 (X, Y, 폭, 높이). 비어 있으면 화면 오른쪽 아래.</summary>
+    public int[] BrowserBounds { get; set; } = Array.Empty<int>();
+
     // --- 저장 ---
     public string ScreenshotFolder { get; set; } = "";
     public List<string> Recent { get; set; } = new();
     /// <summary>파일 경로 -> 마지막 재생 위치(ms)</summary>
     public Dictionary<string, long> ResumePositions { get; set; } = new();
+
+    // --- 종료 ---
+    /// <summary>끝낼 때 플레이리스트를 저장해 다음 실행 때 그대로 보여 준다. 기본은 저장하지 않음.</summary>
+    public bool KeepPlaylist { get; set; } = false;
+    /// <summary>끝낼 때 미니 브라우저의 URL 리스트를 저장해 다음 실행 때 그대로 보여 준다. 기본은 저장하지 않음.</summary>
+    public bool KeepUrlList { get; set; } = false;
+    public List<SavedPlayItem> SavedPlaylist { get; set; } = new();
+    /// <summary>저장할 때 재생 중이던 줄 (없으면 -1).</summary>
+    public int SavedPlaylistIndex { get; set; } = -1;
 
     // --- 업데이트 ---
     public bool AutoCheckUpdates { get; set; } = true;
@@ -90,6 +115,9 @@ public sealed class AppSettings
                 var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new();
                 // 기록 안 함이면 예전 파일에 남은 목록도 쓰지 않는다.
                 if (!s.SaveRecent) { s.Recent.Clear(); s.OnlineTitles.Clear(); }
+                // 종료 시 저장하지 않기로 했으면 예전 파일에 남은 리스트도 쓰지 않는다.
+                if (!s.KeepUrlList) s.BrowserUrls.Clear();
+                if (!s.KeepPlaylist) { s.SavedPlaylist.Clear(); s.SavedPlaylistIndex = -1; }
                 return s;
             }
         }
@@ -97,12 +125,14 @@ public sealed class AppSettings
         return new();
     }
 
+    private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
+
     public void Save()
     {
         try
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOpts));
         }
         catch { /* 저장 실패는 무시 */ }
     }
@@ -122,4 +152,19 @@ public sealed class AppSettings
         if (ResumePositions.Count > 300)
             foreach (var k in ResumePositions.Keys.Take(ResumePositions.Count - 300).ToList()) ResumePositions.Remove(k);
     }
+}
+
+/// <summary>미니 브라우저 URL 리스트의 한 항목.</summary>
+/// <summary>저장해 둔 플레이리스트의 한 줄 (파일 경로 또는 유튜브 주소).</summary>
+public sealed class SavedPlayItem
+{
+    public string Path { get; set; } = "";
+    public string? Title { get; set; }
+    public string? Author { get; set; }
+}
+
+public sealed class BrowserUrl
+{
+    public string Url { get; set; } = "";
+    public string Title { get; set; } = "";
 }

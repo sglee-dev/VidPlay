@@ -75,7 +75,9 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 - 버전은 `Directory.Build.props` 의 `<VersionPrefix>` 한 곳. 정식 릴리스 전 개발 빌드는 `0.1.1-dev.<빌드 번호>`(빌드 번호 = git 커밋 수, 제목 줄에 `Ver 0.1.1 · Build N`), 태그가 붙은 커밋만 정식 번호(docs/RELEASING.md). 릴리스 = 버전 확인 + `CHANGELOG.md` + `v<버전>` 태그 push (GitHub Actions 가 설치 파일을 Release 에 올림).
 - 자동 업데이트는 `UpdateChecker.Owner/Repo` (`sglee-dev/VidPlay`) 의 **공개** Release 를 본다. 저장소가 비공개면 업데이트 확인이 동작하지 않는다.
 
-## 현재 상태 (2026-12-04 밤 기준)
+## 현재 상태 (2026-12-05 기준)
+
+- **v0.1.9 (2026-12-05)**: 설치 후 바탕화면 바로 가기 질문(iss `CurStepChanged`, 조용한 설치 · 업데이트는 묻지 않음) · 제거 때 삭제, 연결 프로그램 작업 기본 해제(`Flags: unchecked`), 플레이어 하나만(`SingleInstance` Mutex + 파이프, 설정 `AllowMultipleInstances` 기본 false, 개발 빌드는 이름이 달라 설치본과 안 엮임), 이어보기 설정 기본 끔(`ResumePlayback` false, 끄면 위치 저장도 안 함). 이어보기 · 화질 바꾸기 시작은 `:start-time` + `:input-fast-seek`(키프레임, 뭉개짐 방지), `WatchStart` 는 '위치가 움직이는지'로 판단, 시작 페이드는 1초 안의 작은 전진만 시작으로 보고 페이드 전 소리 보정이 있으면 한 번 다시 맞춤. m4a 앞부분 받기 실패 시 재시도 → 직접 받기. 사용설명서 0.1.9 — 그림은 Big Buck Bunny(Blender 공식 채널 `aqz-KE-bpKQ`, CC BY 3.0) 흐림 없이 + 출처 표시. 싱크 측정 도구(scratchpad `avsync`, 화면 밝기/빨강 + 앱 소리 같은 시계): 처음 · 이어보기 · 이동 모두 +79~82ms 로 같음(시험 영상 `(대외비)`), 소리 속도 정확. 릴리스 뒤 VersionPrefix 0.1.10.
 
 - **v0.1.8 (2026-12-04 밤, DESKTOP-7RGI27M)**: 유튜브 소리 — HLS 소리(packed AAC)를 libvlc 3 이 첫 → 둘째 조각에서 0.12~0.14초 어긋나게 맞춰 끊김 · 잡음 → master 의 소리 트랙을 m4a 의 fMP4 HLS 목록(Core `FragmentedAudioHls` · `Mp4Index`, sidx → 바이트 구간)으로 바꾸고 m4a 는 중계기로(앞 2MB `WarmAsync`, `Clear(keep)`), 시작 페이드(`BeginStartFade` · 첫 재생은 소리 장치가 늦게 생겨 2ms 마다 볼륨 0 유지), 중간 시작은 `:start-time`. 다음 영상 미리 준비(`PrefetchNextIfReady`), 이어보기 30초(`MinResumeMs`), 끌어서 순서(`ListReorder`), 불러온 파일 자동 저장(`ListAutoSave`, .bak), 업데이트 진행 창(설치 `--warmup` · 한국어 · `UsePreviousLanguage=no`). 시험 도구: 앱 소리만 녹음(process loopback, scratchpad `loopcap`) — 남은 튐은 예전 방식에도 같은 자리 = 영상 내용. **알려진 문제**: 앱을 켜고 첫 재생에서 가끔 소리 앞 0.3~0.6초가 버려짐(페이드 전 무음 구간이라 끊김으로는 안 들림, 재현 불규칙). 개발 빌드 시험 스위치: VIDPLAY_PACKEDAUDIO · VLCLOGALL · VLCOPTS · LIBVLCOPTS · NETCACHE · RAWHLS. 릴리스 뒤 VersionPrefix 0.1.9.
 

@@ -1,0 +1,90 @@
+using Avalonia.Threading;
+
+namespace VidPlay.App;
+
+/// <summary>
+/// 재생 속도 바꾸기 (길게 눌러 배속 · 키보드 배속 · 속도 메뉴).
+///
+/// libvlc 3 은 속도를 바꾸는 순간 '재생 지연(버퍼)' 길이에 비례해 소리 시각이 어긋나고,
+/// 그 어긋남이 크면 소리를 버리거나(빨라질 때) 빈 소리를 넣어(느려질 때) 맞춘다 → '뚝' 끊김.
+/// (libvlc 3 의 고정값이라 설정으로는 끌 수 없다. 측정: 2배속 시작 · 끝 — 유튜브 약 0.63초, 내 PC 파일 기본값 약 0.35초)
+/// - 내 PC 파일: 재생 지연을 짧게(file-caching 30ms) 해 끊김을 약 0.2초로 줄인다.
+/// - 그래도 남는 끊김은 바꾸기 직전에 소리를 짧게 줄이고, 끊긴 구간이 지나면 부드럽게 다시 키워 '뚝' 소리를 없앤다.
+/// </summary>
+public partial class MainWindow
+{
+    private const int LocalFileCachingMs = 30;
+    private const double OnlinePtsDelayMs = 1280;   // 유튜브 HLS: 1초 + 시계 흔들림 여유 (측정값)
+    private const double LocalPtsDelayMs = LocalFileCachingMs + 380;   // 내 PC 파일: 측정값 (지연값과 무관한 약 0.38초가 늘 더해진다)
+
+    private double _rateGain = 1;                    // 볼륨에 곱하는 값 (속도 바꿀 때만 잠깐 0 쪽으로)
+    private DispatcherTimer? _fadeTimer;
+    private int _fadeGen;
+    private DateTime _rateChangedAt;
+
+    /// <summary>libvlc 속도를 바꾼다. 소리가 끊기는 경우엔 소리를 잠깐 줄였다 키운다.</summary>
+    private void ChangeRate(float r)
+    {
+        float old;
+        try { old = _mp.Rate; } catch { old = 1f; }
+        if (Math.Abs(old - r) < 0.001f)
+        {
+            // 소리를 줄이는 도중 곧바로 원래 속도로 돌아온 경우(아주 짧게 누름): 속도는 그대로 두고 소리만 되돌린다
+            if (_rateGain < 1 || _fadeTimer != null) { _fadeGen++; FadeGain(1, 120, null); }
+            return;
+        }
+        _rateChangedAt = DateTime.UtcNow;
+
+        bool online = CurrentItem?.IsOnline == true;
+        if (_settings.Muted || _settings.Volume == 0 || _rewindMuting)
+        {
+            _fadeGen++;
+            _fadeTimer?.Stop();
+            _rateGain = 1;
+            ApplyAudioState();
+            _mp.SetRate(r);
+            return;
+        }
+
+        // 끊기는 길이 ≈ 지연 × |1/새속도 − 1/옛속도|
+        double delay = online ? OnlinePtsDelayMs : LocalPtsDelayMs;
+        double gapMs = delay * Math.Abs(1.0 / r - 1.0 / old);
+        int gen = ++_fadeGen;
+        FadeGain(0, 50, () =>
+        {
+            if (gen != _fadeGen) return;
+            _mp.SetRate(r);
+            // 끊긴 구간(재생 시각 기준)이 지나갈 때쯤 다시 키운다. 실제 시간은 새 속도로 흐른다
+            // (느려질 때 = 빈 소리 구간이 그대로 이어짐 → 길게, 빨라질 때 = 짧게). 조금 일찍 키워 소리가 작게 시작해 커지게.
+            int waitMs = (int)Math.Clamp(gapMs / r * 0.85, 60, 900);
+#if DEBUG
+            System.Diagnostics.Trace.WriteLine($"[rate] {old:0.##} -> {r:0.##} soft (gap {gapMs:0}ms, fade in after {waitMs}ms)");
+#endif
+            DispatcherTimer.RunOnce(() => { if (gen == _fadeGen) FadeGain(1, 220, null); }, TimeSpan.FromMilliseconds(waitMs));
+        });
+    }
+
+    /// <summary>볼륨 배율을 목표값까지 ms 동안 바꾼다.</summary>
+    private void FadeGain(double target, int ms, Action? done)
+    {
+        _fadeTimer?.Stop();
+        double from = _rateGain;
+        var start = DateTime.UtcNow;
+        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(15) };
+        _fadeTimer = t;
+        t.Tick += (_, _) =>
+        {
+            double k = Math.Min(1, (DateTime.UtcNow - start).TotalMilliseconds / ms);
+            _rateGain = from + (target - from) * k;
+            ApplyAudioState();
+            if (k < 1) return;
+            t.Stop();
+            if (_fadeTimer == t) _fadeTimer = null;
+            done?.Invoke();
+        };
+        t.Start();
+    }
+
+    /// <summary>속도를 바꾼 직후 3초 동안은 버려진 소리를 '소리 밀림'으로 보지 않는다 (속도 전환 때 생기는 정상 현상).</summary>
+    private bool RecentlyChangedRate => DateTime.UtcNow - _rateChangedAt < TimeSpan.FromSeconds(3);
+}

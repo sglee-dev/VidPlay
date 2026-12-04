@@ -568,7 +568,7 @@ public partial class MainWindow
         int total = Volatile.Read(ref _audioDrops);
         int recent = total - _audioDropsSeen;
         _audioDropsSeen = total;
-        if (recent < 20 || !_mp.IsPlaying || _keyHoldActive && _rewindTimer != null) return;
+        if (recent < 20 || !_mp.IsPlaying || _keyHoldActive && _rewindTimer != null || RecentlyChangedRate) return;
         if (now - _lastAudioResync < TimeSpan.FromSeconds(6)) return;
         _lastAudioResync = now;
         Trace.WriteLine($"[audio] {recent} late audio blocks dropped in 2s -> resync at {_mp.Time}");

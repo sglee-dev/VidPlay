@@ -48,7 +48,7 @@ public partial class MainWindow
         float speed = _settings.HoldSpeed;
         if (key == Key.Right)
         {
-            _mp.SetRate(speed);
+            ChangeRate(speed);
             HoldText.Text = $"{speed:0.#}배속";
             HoldIcon.Kind = "fast-forward-fill";
         }
@@ -90,7 +90,7 @@ public partial class MainWindow
             ApplyAudioState();
             if (_wasPlayingBeforeRewind) _mp.SetPause(false);   // 되감기 전에 재생 중이었으면 그 자리부터 다시 재생
         }
-        _mp.SetRate(_rate);
+        ChangeRate(_holdActive ? _settings.HoldSpeed : _rate);
         HoldPill.IsVisible = _holdActive;   // 마우스 길게 누르기 중이면 그대로
         HoldText.Text = $"{_settings.HoldSpeed:0.#}배속";
         HoldIcon.Kind = "fast-forward-fill";

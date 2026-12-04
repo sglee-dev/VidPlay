@@ -393,7 +393,12 @@ public partial class MainWindow
         {
             if (_index < 0 || _index >= _queue.Count || _queue[_index].Path != path) return;   // 그사이 다른 영상으로 바뀜
             using (var media = new Media(_libVLC, path, FromType.FromPath))
+            {
+                // 재생 지연을 짧게: 속도를 바꿀 때 소리 끊김이 지연 길이에 비례한다 (MainWindow.RateFade.cs)
+                // (네트워크 공유 폴더 \\서버\... 는 읽기가 느릴 수 있어 기본값 그대로)
+                if (!path.StartsWith(@"\\", StringComparison.Ordinal)) media.AddOption($":file-caching={LocalFileCachingMs}");
                 _mp.Play(media);
+            }
             if (Math.Abs(_rate - 1f) > 0.001f) _mp.SetRate(_rate);
         });
     }
@@ -463,6 +468,9 @@ public partial class MainWindow
     private void ResetToIdle()
     {
         _relay?.Clear();   // 재생을 멈추면 유튜브 블록 캐시도 놓아 준다
+        _ytCts?.Cancel();  // 받고 있던 온라인 영상 정보 받기도 그만둔다
+        _ytChoice = null;
+        BufferBox.IsVisible = false;   // '정보를 가져오는 중…' · '버퍼링 중…' 이 빈 화면에 남지 않게
         _index = -1;
         _hasMedia = false;
         _extSubs.Clear(); _extSub = null; SubText.Text = "";
@@ -876,10 +884,10 @@ public partial class MainWindow
     {
         try
         {
-            _mp.Volume = _settings.Volume;
+            _mp.Volume = (int)Math.Round(_settings.Volume * _rateGain);   // _rateGain: 속도 바꿀 때 잠깐 줄임
             _mp.Mute = _settings.Muted || _rewindMuting;
 #if DEBUG
-            Trace.WriteLine($"[audio] apply volume={_settings.Volume} mute={_settings.Muted || _rewindMuting}");
+            if (_fadeTimer == null) Trace.WriteLine($"[audio] apply volume={_settings.Volume} mute={_settings.Muted || _rewindMuting}");
 #endif
         }
         catch { }
@@ -898,7 +906,7 @@ public partial class MainWindow
     private void SetRate(float r)
     {
         _rate = r;
-        if (!_holdActive) _mp.SetRate(r);
+        if (!_holdActive && !_keyHoldActive) ChangeRate(r);
         SpeedText.Text = Math.Abs(r - 1f) < 0.001f ? "1x" : r.ToString("0.##") + "x";
         ShowToast("fast-forward-fill", r.ToString("0.##") + "x");
     }
@@ -962,7 +970,7 @@ public partial class MainWindow
     {
         if (!_pressing || !_hasMedia || !_mp.IsPlaying) return;
         _holdActive = true;
-        _mp.SetRate(_settings.HoldSpeed);
+        ChangeRate(_settings.HoldSpeed);
         HoldText.Text = $"{_settings.HoldSpeed:0.#}배속";
         HoldPill.IsVisible = true;
         // 길게 눌러 빨리 보는 동안에는 영상 정보 · 컨트롤 · 제목 줄을 보인다 (누르는 동안 자동으로 숨기지 않음).
@@ -975,7 +983,7 @@ public partial class MainWindow
         _holdTimer.Stop();
         if (!_holdActive) return;
         _holdActive = false;
-        _mp.SetRate(_rate);
+        if (!_keyHoldActive) ChangeRate(_rate);
         HoldPill.IsVisible = false;
     }
 

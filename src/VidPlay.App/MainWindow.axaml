@@ -145,21 +145,22 @@
               </Border>
 
               <!-- 가운데 알림 (볼륨, 건너뛰기 등) -->
-              <Border x:Name="Toast" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+              <!-- 좁은 창(세로 영상)에서도 잘리지 않게: 양옆 여백을 두고, 글이 길면 다음 줄로 넘긴다 -->
+              <Border x:Name="Toast" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16"
                       Background="#B3000000" CornerRadius="18" Padding="22,14" IsHitTestVisible="False">
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                  <local:PhIcon x:Name="ToastIcon" Width="30" Height="30" Foreground="White" Kind="play-fill"/>
-                  <TextBlock x:Name="ToastText" Classes="ov" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                </StackPanel>
+                <DockPanel>
+                  <local:PhIcon x:Name="ToastIcon" DockPanel.Dock="Left" Margin="0,0,12,0" Width="30" Height="30" Foreground="White" Kind="play-fill"/>
+                  <TextBlock x:Name="ToastText" Classes="ov" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </DockPanel>
               </Border>
 
               <!-- 버퍼링 -->
-              <Border x:Name="BufferBox" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+              <Border x:Name="BufferBox" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16"
                       Background="#B3000000" CornerRadius="18" Padding="22,12" IsHitTestVisible="False">
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                  <ProgressBar IsIndeterminate="True" Width="80" Height="4"/>
-                  <TextBlock x:Name="BufferText" Classes="ov" Text="버퍼링 중…"/>
-                </StackPanel>
+                <DockPanel>
+                  <ProgressBar x:Name="BufferBar" DockPanel.Dock="Left" Margin="0,0,12,0" IsIndeterminate="True" Width="80" MinWidth="0" Height="4" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="BufferText" Classes="ov" Text="버퍼링 중…" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </DockPanel>
               </Border>
 
               <!-- 위쪽: 제목 -->

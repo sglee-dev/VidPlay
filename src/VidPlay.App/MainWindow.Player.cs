@@ -210,9 +210,26 @@ public partial class MainWindow
                 UpdateChrome();
             }
             // 세로 영상에서 최대화(버튼 · 제목 줄 더블클릭) → 화면 높이에 맞춘 세로 창
+            // (최대화 명령은 아래 창 메시지에서 먼저 가로챈다. 여기는 스냅 레이아웃 등 다른 길로 최대화된 경우의 대비)
             if (WindowState == WindowState.Maximized && !_fullscreen && !_mini && UsePortraitLayout)
                 Dispatcher.UIThread.Post(TogglePortraitMaximize);
         };
+
+        // 세로 영상일 때 최대화 버튼 · 제목 줄 더블클릭: 윈도우가 먼저 화면 전체로 키웠다가 앱이 세로 창으로 줄이면
+        // 순간적으로 화면 가득 커졌다 작아진다(세로 최대화 뒤 다시 누를 때도 같음). → 최대화 명령을 윈도우보다 먼저 받아
+        // 바로 세로 최대화 / 원래 크기로 바꾼다.
+        Win32Properties.AddWndProcHookCallback(this, (IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam, ref bool handled) =>
+        {
+            const uint WM_SYSCOMMAND = 0x0112;
+            const int SC_MAXIMIZE = 0xF030;
+            if (msg == WM_SYSCOMMAND && ((int)wParam & 0xFFF0) == SC_MAXIMIZE
+                && WindowState == WindowState.Normal && !_fullscreen && !_mini && UsePortraitLayout)
+            {
+                handled = true;
+                TogglePortraitMaximize();
+            }
+            return IntPtr.Zero;
+        });
         Closing += (_, _) => ShutdownPlayer();
 
         // 시작 인수의 파일은 창(영상 영역)이 만들어진 뒤에 재생해야 별도 창이 뜨지 않는다.
@@ -1024,11 +1041,14 @@ public partial class MainWindow
     private void ShowToast(string icon, string text, bool small = false)
     {
         // small: 키보드 이동처럼 잠깐 작게 (아이콘 16 · 글자 13)
-        ToastIcon.Width = ToastIcon.Height = small ? 16 : 30;
-        ToastText.FontSize = small ? 13 : 18;
-        Toast.Padding = small ? new Thickness(12, 6) : new Thickness(22, 14);
+        // 좁은 창(세로 영상 · 미니)에서는 보통 알림도 조금 작게 → 잘리거나 여러 줄로 깨지지 않게
+        bool tight = small || _narrowToast;
+        ToastIcon.Width = ToastIcon.Height = small ? 16 : _narrowToast ? 22 : 30;
+        ToastText.FontSize = small ? 13 : _narrowToast ? 14 : 18;
+        Toast.Padding = tight ? new Thickness(14, 8) : new Thickness(22, 14);
         Toast.CornerRadius = new CornerRadius(small ? 12 : 18);
-        ((StackPanel)Toast.Child!).Spacing = small ? 6 : 12;
+        // 아이콘과 글자 사이 (글자가 없으면 아이콘만 가운데)
+        ToastIcon.Margin = new Thickness(0, 0, text.Length > 0 ? (small ? 6 : 12) : 0, 0);
         ToastIcon.Kind = icon;
         ToastText.Text = text;
         ToastText.IsVisible = text.Length > 0;

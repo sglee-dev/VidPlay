@@ -267,6 +267,7 @@ public partial class MainWindow : Window
         {
             _settings.FitWindowToVideo = FitWindowCheck.IsChecked == true;
             if (!_settings.FitWindowToVideo && _portraitFit) RestoreLandscape();
+            _fitRatio = 0;   // 다음 영상에서 창을 다시 맞추도록
             SaveSettings();
         };
         AutoUpdateCheck.IsCheckedChanged += (_, _) => { _settings.AutoCheckUpdates = AutoUpdateCheck.IsChecked == true; SaveSettings(); };

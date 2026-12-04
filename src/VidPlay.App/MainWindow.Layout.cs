@@ -28,6 +28,8 @@ public partial class MainWindow
     private bool _portraitFull;       // 세로 전체 화면 중 (테두리 없는 세로 창)
     private bool _switchingShape;     // 세로 ↔ 가로 전체 화면을 바꾸는 중 (창 이동 애니메이션 없이)
     private bool _portraitMaxed;      // 세로 최대화 중
+    private bool _portraitMaxFromMaximized;
+    private double _fitRatio;            // 창을 마지막으로 맞춘 영상 비율 (폭/높이). 0 = 아직   // 그 세로 최대화가 '가로 영상 때 최대화해 둔 창'에서 온 것인지
     private (double W, double H, PixelPoint Pos, double MinW, double MinH)? _beforePortraitFull, _beforePortraitMax;
 
     /// <summary>세로 영상 전체 화면: 테두리 없는 창을 화면 높이 가득, 영상 비율 폭으로 가운데에 둔다.</summary>
@@ -129,6 +131,7 @@ public partial class MainWindow
         {
             _portraitMaxed = false;
             _beforePortraitMax = null;
+            _portraitMaxFromMaximized = false;
             // 기억해 둔 크기가 가로 모양이면(가로 영상 때 최대화했다가 세로 영상으로 넘어온 경우) 그대로 돌아가면
             // 세로 영상 양옆에 큰 검은 여백이 생긴다 → 지금 영상 모양에 맞춰 새로 맞춘다.
             if (UsePortraitLayout && p.W > p.H) FitPortrait(centerOnScreen: true);
@@ -169,13 +172,24 @@ public partial class MainWindow
         }
         else if (_portraitMaxed && !UsePortraitLayout && _beforePortraitMax is { } p)
         {
+            // 세로 최대화(화면 높이 세로 창) 중에 가로 영상으로 바뀜:
+            // 가로 영상 때 최대화해 둔 창이었으면 다시 최대화, 아니면 보통 창으로 두고 가로 영상에 맞춘다
+            // (예전에는 늘 최대화해서 창이 갑자기 화면 가득 커졌다).
             _portraitMaxed = false;
-            Width = p.W; Height = p.H; Position = p.Pos;
             _beforePortraitMax = null;
-            WindowState = WindowState.Maximized;
+            if (_portraitMaxFromMaximized)
+            {
+                Width = p.W; Height = p.H; Position = p.Pos;
+                WindowState = WindowState.Maximized;
+            }
+            else MinWidth = p.MinW;
+            _portraitMaxFromMaximized = false;
         }
         else if (!_fullscreen && WindowState == WindowState.Maximized && UsePortraitLayout)
+        {
+            _portraitMaxFromMaximized = true;   // 가로 영상 때 최대화해 둔 창 → 가로 영상이 오면 다시 최대화
             TogglePortraitMaximize();
+        }
     }
 
     /// <summary>재생이 시작되어 영상 크기를 알게 되면 부른다.</summary>
@@ -190,12 +204,17 @@ public partial class MainWindow
 
     private void ApplyVideoShape(int w, int h)
     {
-        bool changed = w != _videoW || h != _videoH;
         _videoW = w; _videoH = h;
         UpdateFill();
         ApplySubtitleStyle();
         UpdateQualityBadge();
+        // 창은 영상 '모양(가로세로 비율)'이 바뀔 때만 다시 맞춘다. 유튜브(HLS)는 재생을 시작하며 해상도를 단계적으로
+        // 올리는데(예: 406x720 → 1080x1920) 해상도마다 비율이 아주 조금 달라, 해상도가 바뀔 때마다 창을 다시 맞추면
+        // 창이 몇 픽셀씩 커졌다 작아졌다 하며 떨렸다. → 3% 넘게 달라질 때만(세로 ↔ 가로 포함).
+        double ratio = (double)w / h;
+        bool changed = _fitRatio <= 0 || Math.Abs(ratio - _fitRatio) / _fitRatio > 0.03;
         if (!changed) return;
+        _fitRatio = ratio;
 
         if (_mini) { SizeMini(); return; }
         ReapplyFullscreenForShape();
@@ -601,7 +620,20 @@ public partial class MainWindow
         MiniButton.IsVisible = !veryNarrow || _mini;
         PrevButton.IsVisible = !veryNarrow;
         NextButton.IsVisible = !veryNarrow;
+        // 가운데 '불러오는 중 · 버퍼링' 표시: 좁은 창(세로 영상 · 미니)에서는 막대를 글 위로 올리고 글자를 조금 줄여
+        // 한 줄에 들어가게 한다 (그래도 길면 다음 줄로 넘기되 잘리지 않음).
+        bool slim = w > 0 && w < 520;
+        DockPanel.SetDock(BufferBar, slim ? Dock.Top : Dock.Left);
+        BufferBar.Width = slim ? double.NaN : 80;
+        BufferBar.Margin = slim ? new Thickness(0, 0, 0, 10) : new Thickness(0, 0, 12, 0);
+        BufferText.FontSize = slim ? 13 : 14;
+        BufferText.TextAlignment = slim ? TextAlignment.Center : TextAlignment.Left;
+        BufferBox.Padding = slim ? new Thickness(16, 12) : new Thickness(22, 12);
+        _narrowToast = slim;
     }
+
+    /// <summary>좁은 창이면 가운데 알림 글자 · 아이콘을 줄인다 (ShowToast 에서 씀).</summary>
+    private bool _narrowToast;
 
     /// <summary>제목이 바뀌거나 폭이 바뀌면 제목 글자 크기를 다시 맞춘다.</summary>
     private void HookTitleFit()

@@ -256,6 +256,8 @@ public partial class MainWindow
                 .Where(p => p != null).Cast<string>().ToList();
             if (paths.Count > 0) OpenPaths(paths, append: false, explicitFiles: true);
             else RestorePlaylist();
+            // 플레이어를 또 실행하면(여러 개 실행 꺼짐) 그 파일 · 링크를 이 창에서 연다
+            Program.SecondInstanceArgs += a => Dispatcher.UIThread.Post(() => OnSecondInstance(a));
         };
         UpdateChrome();
     }
@@ -307,6 +309,25 @@ public partial class MainWindow
         Activate();
     }
 #pragma warning restore CS0618
+
+    /// <summary>
+    /// 플레이어를 또 실행했을 때(바탕화면 아이콘 · 탐색기 '연결 프로그램' · 파일을 exe 에 끌어놓기): 이 창을 앞으로 가져오고
+    /// 넘겨받은 파일 · 링크가 있으면 연다.
+    /// </summary>
+    private void OnSecondInstance(string[] args)
+    {
+        if (s_playerClosed) return;
+        if (_mini) { } else if (WindowState == Avalonia.Controls.WindowState.Minimized) WindowState = Avalonia.Controls.WindowState.Normal;
+        Show();
+        Activate();
+        // 다른 창 뒤에 있으면 Activate 만으로는 앞으로 안 오는 경우가 있어 잠깐 맨 위로
+        if (!Topmost) { Topmost = true; Topmost = false; }
+        var paths = args
+            .Select(p => VideoSites.IsOnlineUrl(p) ? p : File.Exists(p) || Directory.Exists(p) ? Path.GetFullPath(p) : null)
+            .Where(p => p != null).Cast<string>().ToList();
+        Program.Log($"[single] second instance: {paths.Count} path(s)");
+        if (paths.Count > 0) OpenPaths(paths, append: false, explicitFiles: true);
+    }
 
     /// <summary>파일·폴더 경로를 열어 재생한다. 자막 파일이면 현재 영상에 자막으로 붙인다.</summary>
     private void OpenPaths(IReadOnlyList<string> paths, bool append, bool explicitFiles)

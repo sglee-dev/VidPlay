@@ -24,6 +24,8 @@ internal static class Program
             Warmup();
             return;
         }
+        // 플레이어 하나만 (설정 '프로그램 여러 개 실행' 이 꺼져 있으면 — 기본): 이미 떠 있으면 그쪽에 파일을 넘기고 끝낸다
+        if (!StartAsSingleInstance(args)) return;
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log(e.ExceptionObject?.ToString());
         TaskScheduler.UnobservedTaskException += (_, e) => { Log(e.Exception.ToString()); e.SetObserved(); };
 #if DEBUG
@@ -45,6 +47,27 @@ internal static class Program
             Log(ex.ToString());
             throw;
         }
+    }
+
+    /// <summary>첫 플레이어가 받은 인수를 MainWindow 가 뜬 뒤 넘겨준다 (그 전에 온 것은 모아 둠).</summary>
+    public static event Action<string[]>? SecondInstanceArgs;
+
+    /// <summary>
+    /// 계속 실행해야 하면 true. 여러 개 실행이 꺼져 있고 이미 플레이어가 떠 있으면, 이 실행의 인수(파일 · 링크, 절대 경로로 바꿔서)를
+    /// 그 플레이어에 넘기고 false. 앞 플레이어가 답하지 않으면(닫히는 중) 끝나기를 15초까지 기다렸다가 이 실행이 뜬다.
+    /// </summary>
+    private static bool StartAsSingleInstance(string[] args)
+    {
+        try
+        {
+            if (AppSettings.Load().AllowMultipleInstances) return true;
+            if (SingleInstance.TryBecomePrimary()) { SingleInstance.StartServer(a => SecondInstanceArgs?.Invoke(a)); return true; }
+            var full = args.Select(a => VidPlay.Core.Browser.VideoSites.IsOnlineUrl(a) ? a : (File.Exists(a) || Directory.Exists(a) ? Path.GetFullPath(a) : a)).ToArray();
+            if (SingleInstance.SendToPrimary(full, TimeSpan.FromSeconds(3))) return false;
+            if (SingleInstance.WaitBecomePrimary(TimeSpan.FromSeconds(15))) SingleInstance.StartServer(a => SecondInstanceArgs?.Invoke(a));
+        }
+        catch (Exception ex) { Log("[single] " + ex.Message); }
+        return true;   // 무슨 일이 있어도 플레이어는 뜨게
     }
 
     public const string ClearBrowserDataArg = "--clear-browser-data";

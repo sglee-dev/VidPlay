@@ -49,11 +49,13 @@ korean.FileTypes=파일 형식:
 english.FileTypes=File types:
 korean.Warmup=새 버전을 처음 시작할 준비를 하는 중입니다 (코덱 확인)…
 english.Warmup=Preparing the new version for its first start (checking codecs)...
+korean.AskDesktop=바탕화면에 VidPlay 바로 가기를 만들까요?
+english.AskDesktop=Create a VidPlay shortcut on the desktop?
 korean.UpdateCaption=VidPlay 업데이트 중 — 끝나면 자동으로 다시 시작합니다
 english.UpdateCaption=Updating VidPlay — it will restart automatically
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+; 바탕화면 바로 가기는 설치가 끝난 뒤 묻는다 ([Code] CurStepChanged)
 Name: "assoc"; Description: "{cm:AssocTask}"; GroupDescription: "{cm:FileTypes}"
 
 [Files]
@@ -67,10 +69,11 @@ Type: filesandordirs; Name: "{app}\libvlc"
 [UninstallDelete]
 ; 미니 브라우저 기록(쿠키 · 방문 기록 · 캐시 · 사이트 저장 정보) — 프로그램을 지우면 함께 지운다 (설정 파일은 남김)
 Type: filesandordirs; Name: "{localappdata}\VidPlay\browser"
+; 설치 뒤 물어서 만든 바탕화면 바로 가기
+Type: files; Name: "{autodesktop}\{#MyAppName}.lnk"
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon
 
 [Registry]
 ; '연결 프로그램' 목록에 등록 (기본 프로그램을 강제로 바꾸지는 않는다)
@@ -116,6 +119,21 @@ begin
 end;
 
 // 앱의 '지금 업데이트' 로 실행됐을 때: 진행 창 제목을 '업데이트 중' 으로 (그냥 'Setup' 이면 무슨 창인지 몰랐다)
+// 설치가 끝나면 바탕화면 바로 가기를 만들지 묻는다 (사용자가 정함).
+// 조용한 설치 · 앱의 자동 업데이트(/SILENT · /VERYSILENT)에서는 묻지 않고, 이미 바로 가기가 있으면(다시 설치) 그대로 둔다.
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Lnk: String;
+begin
+  if (CurStep = ssPostInstall) and (not WizardSilent) then
+  begin
+    Lnk := ExpandConstant('{autodesktop}\{#MyAppName}.lnk');
+    if not FileExists(Lnk) then
+      if MsgBox(CustomMessage('AskDesktop'), mbConfirmation, MB_YESNO) = IDYES then
+        CreateShellLink(Lnk, '{#MyAppName}', ExpandConstant('{app}\{#MyAppExe}'), '', ExpandConstant('{app}'), '', 0, SW_SHOWNORMAL);
+  end;
+end;
+
 procedure InitializeWizard;
 begin
   if RelaunchRequested then

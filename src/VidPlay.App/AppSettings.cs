@@ -94,6 +94,11 @@ public sealed class AppSettings
     /// </summary>
     public const long MinResumeMs = 30_000;
 
+    /// <summary>
+    /// 프로그램(플레이어)을 여러 개 띄울 수 있게 한다. 기본은 끔: 이미 떠 있으면 새로 연 파일 · 링크를 그 플레이어에서 연다.
+    /// </summary>
+    public bool AllowMultipleInstances { get; set; } = false;
+
     // --- 종료 ---
     /// <summary>끝낼 때 플레이리스트를 저장해 다음 실행 때 그대로 보여 준다. 기본은 저장하지 않음.</summary>
     public bool KeepPlaylist { get; set; } = false;

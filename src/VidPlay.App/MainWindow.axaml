@@ -385,6 +385,7 @@
                 <CheckBox x:Name="SaveRecentCheck" Content="최근 재생 기록 저장 (끄면 기록을 남기지 않고 지금까지의 기록도 지움)"/>
                 <CheckBox x:Name="AutoNextCheck" Content="끝나면 다음 영상 자동 재생"/>
                 <CheckBox x:Name="AutoFolderCheck" Content="파일을 열면 같은 폴더의 영상도 플레이리스트에 추가"/>
+                <CheckBox x:Name="MultiInstanceCheck" Content="프로그램 여러 개 실행 (끄면 이미 켜진 플레이어에서 엽니다 · 다음 실행부터 적용)"/>
                 <Grid ColumnDefinitions="200,220">
                   <TextBlock Text="방향키 이동 간격" VerticalAlignment="Center"/>
                   <ComboBox Grid.Column="1" x:Name="SeekCombo" HorizontalAlignment="Stretch">

@@ -248,6 +248,7 @@ public partial class MainWindow : Window
         ResumeCheck.IsChecked = _settings.ResumePlayback;
         SaveRecentCheck.IsChecked = _settings.SaveRecent;
         KeepPlaylistCheck.IsChecked = _settings.KeepPlaylist;
+        MultiInstanceCheck.IsChecked = _settings.AllowMultipleInstances;
         KeepUrlListCheck.IsChecked = _settings.KeepUrlList;
         BrowserClearCheck.IsChecked = _settings.BrowserClearOnExit;
         AutoNextCheck.IsChecked = _settings.AutoPlayNext;
@@ -283,6 +284,7 @@ public partial class MainWindow : Window
             SaveSettings();
         };
         KeepPlaylistCheck.IsCheckedChanged += (_, _) => { _settings.KeepPlaylist = KeepPlaylistCheck.IsChecked == true; SaveSettings(); };
+        MultiInstanceCheck.IsCheckedChanged += (_, _) => { _settings.AllowMultipleInstances = MultiInstanceCheck.IsChecked == true; SaveSettings(); };
         KeepUrlListCheck.IsCheckedChanged += (_, _) => { _settings.KeepUrlList = KeepUrlListCheck.IsChecked == true; SaveSettings(); };
         BrowserClearCheck.IsCheckedChanged += (_, _) => { _settings.BrowserClearOnExit = BrowserClearCheck.IsChecked == true; SaveSettings(); };
         BrowserClearNowButton.Click += async (_, _) => await ClearBrowserDataNowAsync();

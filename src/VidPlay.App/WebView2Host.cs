@@ -33,6 +33,23 @@ public sealed class WebView2Host : NativeControlHost
 
     public CoreWebView2Controller? Controller => _controller;
 
+    /// <summary>시크릿 모드(InPrivate): 방문 기록 · 쿠키 · 캐시를 디스크에 남기지 않는 따로 된 프로필로 연다.</summary>
+    public bool InPrivate { get; private set; }
+
+    /// <summary>
+    /// 시크릿 모드를 켜거나 끈다. 웹 화면의 프로필은 만들 때 정해지므로 지금 화면을 닫고 새로 만든다
+    /// (준비되면 Ready 가 다시 불린다). 시크릿 화면을 닫으면 그 안의 기록은 웹 엔진이 모두 버린다.
+    /// </summary>
+    public void SetInPrivate(bool on)
+    {
+        if (InPrivate == on) return;
+        InPrivate = on;
+        if (_controller == null) return;   // 아직 만들기 전이면 만들 때 적용된다
+        try { _controller.Close(); } catch { }
+        _controller = null;
+        TryCreateController();
+    }
+
     protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
     {
         _hwnd = CreateWindowExW(0, "Static", null, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
@@ -56,16 +73,29 @@ public sealed class WebView2Host : NativeControlHost
     {
         if (_creating || _controller != null || _env == null || _hwnd == IntPtr.Zero || _destroyed) return;
         _creating = true;
+        bool retry = false;
         try
         {
-            var c = await _env.CreateCoreWebView2ControllerAsync(_hwnd);
+            bool priv = InPrivate;
+            CoreWebView2Controller c;
+            if (priv)
+            {
+                var o = _env.CreateCoreWebView2ControllerOptions();
+                o.IsInPrivateModeEnabled = true;
+                o.ProfileName = "Private";
+                c = await _env.CreateCoreWebView2ControllerAsync(_hwnd, o);
+            }
+            else c = await _env.CreateCoreWebView2ControllerAsync(_hwnd);
             if (_destroyed) { c.Close(); return; }
+            // 만드는 동안 또 눌렀으면 이것은 버리고 바뀐 모드로 다시 만든다
+            if (priv != InPrivate) { c.Close(); retry = true; return; }
             _controller = c;
             Fit();
             Ready?.Invoke(c);
         }
         catch (Exception ex) { Failed?.Invoke(ex); }
         finally { _creating = false; }
+        if (retry) TryCreateController();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

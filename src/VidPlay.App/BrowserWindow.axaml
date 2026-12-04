@@ -54,7 +54,7 @@
     <!-- ===== 주소 줄 ===== -->
     <Border Grid.Row="1" Background="{DynamicResource TopBarBrush}" BorderBrush="{DynamicResource BorderSoftBrush}"
             BorderThickness="0,0,0,1" Padding="8,6">
-      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
         <Button Grid.Column="0" x:Name="BackButton" Classes="iconbtn" Width="34" Height="34" ToolTip.Tip="뒤로 (Alt+←)" IsEnabled="False">
           <local:PhIcon Classes="ico" Width="18" Height="18" Kind="arrow-left"/>
         </Button>
@@ -69,11 +69,17 @@
         </Button>
         <TextBox Grid.Column="4" x:Name="AddressBox" Margin="6,0" VerticalContentAlignment="Center" MinHeight="34"
                  CornerRadius="17" Padding="14,0" Watermark="주소를 입력하거나 검색하세요 (Ctrl+L)"/>
-        <Button Grid.Column="5" x:Name="ShieldButton" Classes="iconbtn" Width="34" Height="34">
+        <!-- 시크릿 모드: 방패와 같은 크기 · 색 규칙 (켜지면 채운 아이콘 + 강조색) -->
+        <Button Grid.Column="5" x:Name="PrivateButton" Classes="iconbtn" Width="34" Height="34" Margin="0,0,2,0">
+          <local:PhIcon x:Name="PrivateIcon" Classes="ico" Width="20" Height="20" Kind="detective"/>
+        </Button>
+        <Button Grid.Column="6" x:Name="ShieldButton" Classes="iconbtn" Width="34" Height="34">
           <local:PhIcon x:Name="ShieldIcon" Classes="ico" Width="20" Height="20" Kind="shield-check-fill"/>
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight">
               <MenuItem x:Name="ShieldToggleItem" Header="팝업 · 추적 차단 끄기"/>
+              <MenuItem x:Name="PopupSiteItem" Header="이 사이트 팝업 허용"/>
+              <MenuItem x:Name="PopupClearItem" Header="팝업 허용한 사이트 모두 지우기"/>
               <MenuItem x:Name="UBlockInstallItem" Header="uBlock Origin Lite 받기 (더 강한 차단)"/>
               <MenuItem x:Name="UBlockUpdateItem" Header="uBlock Origin Lite 새 버전 확인"/>
               <Separator/>
@@ -87,14 +93,15 @@
     <!-- ===== 알림 줄 (막은 팝업, 받는 중 등) ===== -->
     <Border Grid.Row="2" x:Name="InfoBar" IsVisible="False" Background="{DynamicResource SurfaceAltBrush}"
             BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,0,0,1" Padding="12,6">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
         <local:PhIcon x:Name="InfoIcon" Classes="ico" Width="18" Height="18" Kind="shield-check" Margin="0,0,8,0"
                       Foreground="{StaticResource AccentBrush}"/>
         <TextBlock Grid.Column="1" x:Name="InfoText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                    Foreground="{DynamicResource TextBrush}"/>
         <Button Grid.Column="2" x:Name="InfoAction1" Classes="ghost" Padding="10,4" Margin="8,0,0,0" IsVisible="False"/>
         <Button Grid.Column="3" x:Name="InfoAction2" Classes="ghost" Padding="10,4" Margin="6,0,0,0" IsVisible="False"/>
-        <Button Grid.Column="4" x:Name="InfoClose" Classes="iconbtn" Width="28" Height="28" Margin="6,0,0,0" ToolTip.Tip="닫기">
+        <Button Grid.Column="4" x:Name="InfoAction3" Classes="ghost" Padding="10,4" Margin="6,0,0,0" IsVisible="False"/>
+        <Button Grid.Column="5" x:Name="InfoClose" Classes="iconbtn" Width="28" Height="28" Margin="6,0,0,0" ToolTip.Tip="닫기">
           <local:PhIcon Classes="ico" Width="14" Height="14" Kind="x"/>
         </Button>
       </Grid>

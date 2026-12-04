@@ -650,7 +650,9 @@ public partial class MainWindow
         // 상단 바: 12pt (아주 길면 10pt까지), 최대 3줄 / 영상 위 제목: 15 → 12pt, 최대 2줄
         double barW = TopBar.Bounds.Width - 28 - 16 - (UpdateBadge.IsVisible ? UpdateBadge.Bounds.Width + 8 : 0);
         FitText(PageTitle, barW, 12, 10, 3);
-        FitText(OverlayTitle, Overlay.Bounds.Width - 22 - 72, 15, 12, 2);
+        // 영상 위 제목은 영상을 가리지 않게 작게 (14 → 12pt, 2줄). 폭은 TopOverlay 의 왼쪽 22 · 오른쪽 112 여백을 뺀 값.
+        FitText(OverlayTitle, Overlay.Bounds.Width - 22 - 112, 14, 12, 2);
+        OverlayTitle.MaxLines = 2;   // 가장 작은 크기로도 넘치면 줄을 늘리지 말고 … 으로 줄인다
     }
 
     /// <summary>

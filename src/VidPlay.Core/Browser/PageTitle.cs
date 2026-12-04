@@ -88,12 +88,31 @@ public static class PageTitle
         catch { return null; }
     }
 
-    /// <summary>받아 온 결과: 제목(없으면 null)과 HTTP 상태 코드(연결 실패는 0).</summary>
+    /// <summary>받아 온 결과: 제목(없으면 null)과 HTTP 상태 코드(연결 실패는 0, 도메인이 없으면 <see cref="NoHost"/>).</summary>
     public sealed record Info(string? Title, int Status)
     {
-        /// <summary>404 · 410: 페이지가 없어졌다.</summary>
-        public bool IsGone => Status is 404 or 410;
+        /// <summary>
+        /// 페이지가 없다: 404 · 410, 또는 응답은 정상인데 제목이 '404 · Page Not Found · 페이지를 찾을 수 없습니다' 같은 안내 페이지.
+        /// (도메인이 없는 경우는 인터넷이 끊겨도 같은 오류가 나므로 따로 <see cref="IsNoHost"/> — 다른 주소가 연결될 때만 없는 것으로 본다)
+        /// </summary>
+        public bool IsGone => Status is 404 or 410 || (Status is >= 200 and < 300 && LooksNotFound(Title));
+
+        /// <summary>도메인(사이트 주소)을 찾을 수 없다.</summary>
+        public bool IsNoHost => Status == NoHost;
+
+        /// <summary>서버에서 응답을 받았다 (상태 코드가 무엇이든). 인터넷이 연결돼 있다는 뜻.</summary>
+        public bool Responded => Status > 0;
     }
+
+    /// <summary>도메인을 찾을 수 없을 때의 상태 값.</summary>
+    public const int NoHost = -1;
+
+    private static readonly Regex NotFoundTitle = new(
+        @"^\s*(404\b|error\s*404|http\s*404|page\s+not\s+found|not\s+found\s*$|file\s+not\s+found|페이지를\s*찾을\s*수\s*없|요청하신\s*페이지를\s*찾을\s*수\s*없|존재하지\s*않는\s*페이지|없는\s*페이지)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>제목이 '페이지 없음' 안내인지 (404 · Page Not Found · 페이지를 찾을 수 없습니다 …).</summary>
+    public static bool LooksNotFound(string? title) => !string.IsNullOrWhiteSpace(title) && NotFoundTitle.IsMatch(title);
 
     public static async Task<string?> FetchAsync(HttpClient http, string url, CancellationToken ct = default) =>
         (await FetchInfoAsync(http, url, ct).ConfigureAwait(false)).Title;
@@ -131,6 +150,15 @@ public static class PageTitle
                 && new Uri(url).Host.EndsWith("youtube.com", StringComparison.OrdinalIgnoreCase)) title = title[..^10];
             return new(title, status);
         }
+        catch (Exception ex) when (IsHostNotFound(ex)) { return new(null, NoHost); }
         catch { return new(null, 0); }
+    }
+
+    private static bool IsHostNotFound(Exception ex)
+    {
+        for (var e = ex; e != null; e = e.InnerException)
+            if (e is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.HostNotFound or System.Net.Sockets.SocketError.NoData })
+                return true;
+        return false;
     }
 }

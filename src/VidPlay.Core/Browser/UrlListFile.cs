@@ -193,18 +193,28 @@ public static class UrlListFile
     /// 파일 · 폴더에서 주소(와 알 수 있으면 제목)를 꺼낸다. 순서를 지키고 같은 주소는 한 번만.
     /// 텍스트(# 제목 줄) · 즐겨찾기 HTML · CSV · JSON · 엑셀은 제목까지 읽고, 그 밖은 주소만.
     /// </summary>
-    public static List<UrlEntry> Load(IEnumerable<string> paths, int max = 1000)
+    public static List<UrlEntry> Load(IEnumerable<string> paths, int max = 1000) => Load(paths, max, webPagesOnly: false, out _);
+
+    /// <summary>
+    /// 파일들에서 주소를 읽는다. <paramref name="webPagesOnly"/> 면 동영상 링크(유튜브 · 다른 동영상 사이트 · 동영상 파일 주소,
+    /// <see cref="VideoSites.Classify"/>)는 빼고 웹페이지만 — 미니 브라우저 URL 리스트용. 뺀 수는 <paramref name="videosSkipped"/>.
+    /// </summary>
+    public static List<UrlEntry> Load(IEnumerable<string> paths, int max, bool webPagesOnly, out int videosSkipped)
     {
         var result = new List<UrlEntry>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        videosSkipped = 0;
         foreach (var file in UrlFileReader.ExpandFiles(paths))
         {
             IEnumerable<UrlEntry> got;
-            try { got = LoadFile(file, max); }
+            // 동영상 링크를 뺄 때는 파일에서 더 많이 읽어 둔다 (동영상이 많은 파일에서도 웹페이지를 max 개까지)
+            try { got = LoadFile(file, webPagesOnly ? max * 10 : max); }
             catch { continue; }
             foreach (var e in got)
             {
-                if (seen.Add(e.Url)) result.Add(e);
+                if (!seen.Add(e.Url)) continue;
+                if (webPagesOnly && VideoSites.Classify(e.Url, out _) != VideoLinkKind.NotVideo) { videosSkipped++; continue; }
+                result.Add(e);
                 if (result.Count >= max) return result;
             }
         }

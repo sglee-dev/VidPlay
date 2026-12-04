@@ -220,10 +220,16 @@ public partial class MainWindow
         // 바로 세로 최대화 / 원래 크기로 바꾼다.
         Win32Properties.AddWndProcHookCallback(this, (IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam, ref bool handled) =>
         {
-            const uint WM_SYSCOMMAND = 0x0112;
-            const int SC_MAXIMIZE = 0xF030;
-            if (msg == WM_SYSCOMMAND && ((int)wParam & 0xFFF0) == SC_MAXIMIZE
-                && WindowState == WindowState.Normal && !_fullscreen && !_mini && UsePortraitLayout)
+            const uint WM_SYSCOMMAND = 0x0112, WM_NCLBUTTONDOWN = 0x00A1, WM_NCLBUTTONDBLCLK = 0x00A3;
+            const int SC_MAXIMIZE = 0xF030, HTMAXBUTTON = 9;
+            if (WindowState != WindowState.Normal || _fullscreen || _mini || !UsePortraitLayout) return IntPtr.Zero;
+            // 제목 줄을 앱이 그리는 창(ExtendClientArea)에서는 최대화 버튼을 눌러도 WM_SYSCOMMAND 가 오지 않는다:
+            // '최대화 버튼 위에서 누름'(WM_NCLBUTTONDOWN, HTMAXBUTTON)을 Avalonia 가 받아 바로 최대화한다.
+            // → 그 누름 자체를 가로챈다 (세로 최대화 뒤 다시 누를 때도 창은 '보통' 상태라 같은 길).
+            bool maxButton = msg is WM_NCLBUTTONDOWN or WM_NCLBUTTONDBLCLK && (int)wParam == HTMAXBUTTON;
+            // 제목 줄 더블클릭 · Win+↑ · 창 메뉴의 '최대화'는 WM_SYSCOMMAND(SC_MAXIMIZE)로 온다.
+            bool maxCommand = msg == WM_SYSCOMMAND && ((int)wParam & 0xFFF0) == SC_MAXIMIZE;
+            if (maxButton || maxCommand)
             {
                 handled = true;
                 TogglePortraitMaximize();
@@ -380,7 +386,9 @@ public partial class MainWindow
         _settings.AddRecent(item.Path);
         SaveSettings();
         CloseGear();
-        ShowControls();
+        // 전체 화면 · 극장 · 미니에서 정보를 숨겨 둔 채 다음 영상(또는 반복)으로 넘어가면 제목 · 컨트롤을 다시 띄우지 않는다
+        // (매번 파일 이름이 떴다 사라져 영상을 가렸다). 보려면 맨 위로 마우스를 가져가거나 영상을 클릭.
+        if (!(_fullscreen || _theater || _mini) || _controlsShown) ShowControls();
         UpdateChrome();
 
         if (item.IsOnline) { PlayYouTube(item, _pendingSeekMs); return; }   // 유튜브 · 다른 동영상 사이트 (yt-dlp)
@@ -657,6 +665,12 @@ public partial class MainWindow
     private static extern short GetAsyncKeyState(int vKey);
     private static bool LeftButtonDown() => (GetAsyncKeyState(0x01) & 0x8000) != 0;
 
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] private struct POINT { public int X, Y; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
+
+    /// <summary>지금 마우스가 영상 맨 위 · 맨 아래 띠에 있는지 (마우스를 다른 화면으로 옮겼어도 정확하게 — 실제 커서 위치로 본다).</summary>
+    private bool CursorInTopZone() => GetCursorPos(out var p) && InRevealZone(new PixelPoint(p.X, p.Y));
+
     private void OnTick()
     {
         // 재생 중이 아니거나 창을 내려 두었으면 덜 자주 깨운다 (CPU 절약)
@@ -670,6 +684,7 @@ public partial class MainWindow
         // 보통 창에서는 사이드바 · 제목 줄 · 플레이리스트 · 컨트롤 막대를 자동으로 숨기지 않는다.
         if ((_fullscreen || _mini || _theater) && _hasMedia && _controlsShown && _mp.IsPlaying && PagePlayer.IsVisible && !GearPanel.IsVisible && !Seek.IsScrubbing && !_holdActive
             && !BottomBar.IsPointerOver && !Rail.IsPointerOver && !TopBar.IsPointerOver && !QueuePanel.IsPointerOver
+            && !(_pointerInTopZone && CursorInTopZone())   // 맨 위 · 맨 아래 띠에 마우스를 두는 동안은 계속 보인다
             && (DateTime.UtcNow - _lastActivity).TotalSeconds >= 3)
             HideControls();
         // 정보가 숨겨진 동안 마우스를 움직여 보인 커서도 3초 뒤 다시 숨긴다.
@@ -680,6 +695,7 @@ public partial class MainWindow
         }
 
         UpdateQualityBadge();   // 자동 화질이 바뀌거나 영상 크기를 늦게 알게 되어도 따라간다 (바뀔 때만 다시 그림)
+        UpdateAudioOnly();
         if (!_hasMedia) return;
         long len = _length > 0 ? _length : _mp.Length;
         long t = CurrentTime();
@@ -725,18 +741,55 @@ public partial class MainWindow
         SaveSettings();
     }
 
+    /// <summary>
+    /// 소리만 있는 파일(음악 등)이면 검은 화면 대신 가운데에 음표 아이콘과 '소리만 있는 파일' 을 보인다.
+    /// 재생이 0.5초 넘게 흘렀는데도 영상 트랙이 없을 때만 (HLS 등 영상 트랙이 늦게 잡히는 경우 깜빡이지 않게).
+    /// </summary>
+    private void UpdateAudioOnly()
+    {
+        bool show = false;
+        if (_hasMedia && !IdlePanel.IsVisible && (_mp.State == VLCState.Playing || _mp.State == VLCState.Paused) && _mp.Time > 500)
+        {
+            try { show = _mp.VideoTrackCount == 0; } catch { }
+        }
+        if (AudioOnlyPanel.IsVisible != show) AudioOnlyPanel.IsVisible = show;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    /// <summary>창을 화면에서만 감춘다 (Avalonia 상태는 그대로). 끌 때 정리하는 동안 창이 남아 보이지 않게.</summary>
+    private static void HideNative(TopLevel? t)
+    {
+        try { if (t?.TryGetPlatformHandle()?.Handle is { } h && h != IntPtr.Zero) ShowWindow(h, 0); } catch { }
+    }
+
     private void ShutdownPlayer()
     {
+        // 화면은 Closing 첫 처리기에서 이미 숨겼다. 유튜브를 여는 중이면 아래 libvlc 정리가 1.5초까지 걸려
+        // 예전엔 그동안 창이 그대로 남아 '늦게 꺼지는' 것처럼 보였다.
+        ExitLog("ShutdownPlayer start");
+        _ytCts?.Cancel();   // 받고 있던 영상 정보(yt-dlp)도 그만둔다
         SaveResume();
         SaveListsOnExit();
         _settings.Save();
         _saveTimer?.Stop();
         _tick.Stop();
+        ExitLog("saved");
         var mp = _mp; var lib = _libVLC;
         // libvlc 정리는 UI 스레드를 막을 수 있어 백그라운드에서 한다.
-        Task.Run(() => { try { mp.Stop(); mp.Dispose(); lib.Dispose(); } catch { } }).Wait(1500);
+        bool done = Task.Run(() =>
+        {
+            try { mp.Stop(); ExitLog("vlc stopped"); mp.Dispose(); ExitLog("mp disposed"); lib.Dispose(); ExitLog("lib disposed"); } catch (Exception ex) { ExitLog("vlc error " + ex.Message); }
+        }).Wait(1500);
+        ExitLog($"vlc cleanup finished={done}");
         _relay?.Dispose();
+        ClearBrowserDataOnExit();   // 창은 이미 숨겨 있어 기다려도 늦게 꺼지는 것처럼 보이지 않는다
+        ExitLog("ShutdownPlayer end");
     }
+
+    [Conditional("DEBUG")]
+    private static void ExitLog(string s) => Trace.WriteLine($"[exit] {DateTime.Now:HH:mm:ss.fff} {s}");
 
     // ======================================================================
     // 탐색 · 볼륨 · 속도
@@ -942,6 +995,15 @@ public partial class MainWindow
             e.Handled = true;
             return;
         }
+        // 전체 화면 · 극장 · 미니: 맨 위 · 맨 아래 띠(정보 · 컨트롤 자리)는 길게 눌러 배속하지 않고 정보만 보인다.
+        // 배속은 그 사이 가운데 영역에서 (위 · 아래 띠는 마우스만 가져가도 정보가 뜨는 자리라 누름이 겹치지 않게).
+        if ((_fullscreen || _theater || _mini) && CursorInTopZone())
+        {
+            _revealPress = false;
+            ShowControls();
+            e.Handled = true;
+            return;
+        }
         _pressing = true;
         _longPress = false;
         e.Pointer.Capture(ClickLayer);
@@ -973,8 +1035,11 @@ public partial class MainWindow
         ChangeRate(_settings.HoldSpeed);
         HoldText.Text = $"{_settings.HoldSpeed:0.#}배속";
         HoldPill.IsVisible = true;
-        // 길게 눌러 빨리 보는 동안에는 영상 정보 · 컨트롤 · 제목 줄을 보인다 (누르는 동안 자동으로 숨기지 않음).
-        ShowControls();
+        // 마우스로 길게 눌러 빨리 보는 동안에는 위 · 아래 정보(제목 줄 · 컨트롤 막대)를 숨겨 영상만 보이게 한다.
+        // (보통 창에서는 원래 숨기지 않는 화면이라 그대로 둔다)
+        if ((_fullscreen || _theater || _mini) && _controlsShown) HideControls();
+        Overlay.Cursor = Cursor.Default;   // 누르고 있는 동안 커서는 보이게
+        _cursorVisible = true;
     }
 
     private void EndHold()
@@ -992,7 +1057,8 @@ public partial class MainWindow
     // ======================================================================
     /// <summary>
     /// 마우스 · 키보드 입력이 있었다. 정보가 보이는 중이면 숨김 시계를 다시 맞춘다.
-    /// 정보가 숨겨진 뒤에는 영상을 직접 클릭해야만 다시 보인다(OnVideoPressed). 마우스를 움직이면 커서만 보인다.
+    /// 정보가 숨겨진 뒤에는 영상을 클릭하거나(OnVideoPressed) 마우스를 맨 위 띠로 가져가야 다시 보인다(OnAnyPointerMoved).
+    /// 다른 곳에서 마우스를 움직이면 커서만 보인다.
     /// </summary>
     private void Activity(bool pointer = true)
     {
@@ -1016,6 +1082,32 @@ public partial class MainWindow
         if (_lastPointerScreen is { } last && Math.Abs(p.X - last.X) + Math.Abs(p.Y - last.Y) < 3) return;
         _lastPointerScreen = p;
         Activity();
+        // 전체 화면 · 극장 · 미니에서 정보가 숨은 뒤 마우스를 영상 맨 위 띠(제목 · 캡처 버튼 자리)나
+        // 맨 아래 띠(재생 막대 · 컨트롤 · 설정 자리)로 가져가면 정보를 다시 보인다
+        _pointerInTopZone = InRevealZone(p);
+        if (_pointerInTopZone && !_controlsShown && _hasMedia && (_fullscreen || _theater || _mini) && PagePlayer.IsVisible)
+            ShowControls();
+    }
+
+    /// <summary>마우스가 영상 영역 맨 위 띠(높이 80)나 맨 아래 띠(높이 130, 컨트롤 막대 자리)에 있으면 정보를 숨기지 않는다.</summary>
+    private const double TopZoneHeight = 80, BottomZoneHeight = 130;
+    private bool _pointerInTopZone;   // 위 또는 아래 띠
+
+    private bool InRevealZone(PixelPoint screen)
+    {
+        try
+        {
+            if (TopLevel.GetTopLevel(Overlay) is not { } tl) return false;
+            var origin = Overlay.PointToScreen(new Point(0, 0));
+            double s = tl.RenderScaling;
+            double x = (screen.X - origin.X) / s, y = (screen.Y - origin.Y) / s;
+            double w = Overlay.Bounds.Width, h = Overlay.Bounds.Height;
+            if (x < 0 || x > w || y < 0 || y > h) return false;
+            double top = Math.Max(TopZoneHeight, TopOverlay.Bounds.Height);
+            double bottom = Math.Max(BottomZoneHeight, BottomBar.Bounds.Height + 20);
+            return y < top || y > h - bottom;
+        }
+        catch { return false; }
     }
 
     private void ShowControls()
@@ -1046,8 +1138,13 @@ public partial class MainWindow
         ApplySubtitleStyle();
     }
 
-    private void ShowToast(string icon, string text, bool small = false)
+    private void ShowToast(string icon, string text, bool small = false, bool corner = false)
     {
+        // corner: 영상 가운데를 가리지 않게 오른쪽 아래 구석에 작게 (화면 캡처 알림)
+        if (corner) small = true;
+        Toast.HorizontalAlignment = corner ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+        Toast.VerticalAlignment = corner ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+        Toast.Margin = corner ? new Thickness(16, 16, 20, BottomBar.IsVisible ? BottomBar.Bounds.Height + 12 : 20) : new Thickness(16);
         // small: 키보드 이동처럼 잠깐 작게 (아이콘 16 · 글자 13)
         // 좁은 창(세로 영상 · 미니)에서는 보통 알림도 조금 작게 → 잘리거나 여러 줄로 깨지지 않게
         bool tight = small || _narrowToast;
@@ -1243,10 +1340,12 @@ public partial class MainWindow
             Directory.CreateDirectory(dir);
             var name = $"{SafeName(CurrentTitle ?? "VidPlay")}_{MediaFormats.FormatTime(_mp.Time).Replace(':', '.')}_{DateTime.Now:yyyyMMdd-HHmmss}.png";
             var path = Path.Combine(dir, name);
-            if (_mp.TakeSnapshot(0, path, 0, 0)) ShowToast("camera", "화면 캡처 저장: " + name);
-            else ShowToast("camera", "화면을 캡처하지 못했습니다");
+            // 파일에는 영상 프레임만 들어간다 (libvlc 가 원본 해상도 그대로 저장 — 컨트롤 · 알림 · 앱이 그린 자막은 들어가지 않음).
+            // 알림은 보고 있는 영상을 가리지 않게 구석에 작게, 파일 이름 없이.
+            if (_mp.TakeSnapshot(0, path, 0, 0)) ShowToast("camera", "캡처 저장", corner: true);
+            else ShowToast("camera", "화면을 캡처하지 못했습니다", corner: true);
         }
-        catch (Exception ex) { ShowToast("camera", "화면 캡처 오류: " + ex.Message); }
+        catch (Exception ex) { ShowToast("camera", "화면 캡처 오류: " + ex.Message, corner: true); }
     }
 
     private static string SafeName(string s)

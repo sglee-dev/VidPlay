@@ -151,7 +151,7 @@ public partial class MainWindow
             _settings.SavedPlaylist.Clear();
             _settings.SavedPlaylistIndex = -1;
         }
-        if (!_settings.KeepUrlList) _settings.BrowserUrls.Clear();
+        if (!_settings.KeepUrlList) { _settings.BrowserUrls.Clear(); _settings.BrowserLastUrl = ""; }   // 마지막 주소도 남기지 않음
         Program.Log($"[lists] exit keepPlaylist={_settings.KeepPlaylist} saved={_settings.SavedPlaylist.Count} keepUrl={_settings.KeepUrlList} urls={_settings.BrowserUrls.Count}");
     }
 

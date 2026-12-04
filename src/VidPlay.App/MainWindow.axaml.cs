@@ -1,4 +1,4 @@
-using System.Net.Http;
+﻿using System.Net.Http;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using VidPlay.Core.Browser;
 using VidPlay.Core.Update;
 
 namespace VidPlay.App;
@@ -28,13 +29,24 @@ public partial class MainWindow : Window
     public MainWindow(string[] startupFiles)
     {
         InitializeComponent();
+        ClearPendingBrowserData();
 
         _nav[NavPlayer] = (PagePlayer, "재생");
         _nav[NavSettings] = (PageSettings, "설정");
         _nav[NavAbout] = (PageAbout, "정보");
         foreach (var b in _nav.Keys) b.Click += (s, _) => Navigate((Button)s!);
         NavBrowser.Click += (_, _) => OpenBrowser();
-        Closing += (_, _) => _browser?.Close();
+        Closed += (_, _) => ExitLog("main window closed");
+        Closing += (_, _) =>
+        {
+            ExitLog("closing");
+            // 화면부터 바로 감춘다 (정리 작업 — 브라우저 웹 엔진 · libvlc — 은 그 뒤에. ShutdownPlayer 참고).
+            // Avalonia 의 Hide()/IsVisible 을 쓰면 닫는 과정이 꼬여 프로세스가 몇십 초 남으므로 윈도우 API 로 화면에서만 감춘다.
+            HideNative(TopLevel.GetTopLevel(Overlay));   // 영상 위 컨트롤 창 (따로 뜬 투명 창)
+            HideNative(_browser);
+            HideNative(this);
+            _browser?.Close();
+        };
 
         ThemeButton.Click += (_, _) => ToggleTheme();
         ActualThemeVariantChanged += (_, _) => UpdateThemeIcon();
@@ -109,6 +121,67 @@ public partial class MainWindow : Window
             Dispatcher.UIThread.Post(() => { Video.MediaPlayer = null; Video.MediaPlayer = _mp; }, DispatcherPriority.Background);
         WidenForPage();
         UpdateChrome();
+        if (target == NavSettings) RefreshBrowserDataSize();
+    }
+
+    // ---------- 미니 브라우저 기록 (설정 > 종료) ----------
+
+    /// <summary>설정 화면의 '지금 지우기' 옆 글에 브라우저 기록이 차지하는 크기를 보인다 (파일이 많아 백그라운드에서 센다).</summary>
+    private async void RefreshBrowserDataSize()
+    {
+        long bytes = await Task.Run(() => BrowserData.SizeOf(BrowserWindow.UserDataDir));
+        BrowserDataText.Text = (bytes > 0 ? $"지금 쌓인 기록 {BrowserData.FormatSize(bytes)}. " : "지금 쌓인 기록이 없습니다. ")
+            + "켜면 프로그램을 끌 때마다 지워 사이트 로그인도 풀립니다.";
+        BrowserClearNowButton.IsEnabled = bytes > 0;
+    }
+
+    /// <summary>
+    /// '지금 지우기': 미니 브라우저가 열려 있으면 웹 엔진에게 기록을 지우게 하고(창은 그대로),
+    /// 아니면 기록 폴더를 통째로 지운다. 웹 엔진이 아직 파일을 쥐고 있으면 프로그램을 끌 때 마저 지운다.
+    /// </summary>
+    private async Task ClearBrowserDataNowAsync()
+    {
+        if (!await ConfirmDialogAsync(this, "미니 브라우저 기록 지우기",
+                "쿠키 · 방문 기록 · 캐시 · 사이트 저장 정보를 지웁니다.\n사이트 로그인도 풀립니다.", "지우기"))
+            return;
+        BrowserClearNowButton.IsEnabled = false;
+        bool viaEngine = _browser != null && await _browser.ClearBrowsingDataAsync();
+        bool ok = viaEngine || await Task.Run(() => BrowserData.TryClear(BrowserWindow.UserDataDir, TimeSpan.FromSeconds(1)));
+        if (!ok) { _settings.BrowserClearPending = true; SaveSettings(); }   // 끌 때(ClearBrowserDataOnExit) 마저 지운다
+        ShowToast(ok ? "trash" : "x", ok ? "미니 브라우저 기록을 지웠습니다" : "웹 엔진이 쓰고 있는 파일은 프로그램을 끌 때 지웁니다");
+        RefreshBrowserDataSize();
+    }
+
+    /// <summary>시작할 때: 지난번 끝낼 때 못 지운 브라우저 기록이 있으면 브라우저를 열기 전에 지운다.</summary>
+    private void ClearPendingBrowserData()
+    {
+        if (!_settings.BrowserClearPending) return;
+        if (BrowserData.TryClear(BrowserWindow.UserDataDir, TimeSpan.FromSeconds(1)))
+        {
+            _settings.BrowserClearPending = false;
+            _settings.Save();
+        }
+    }
+
+    /// <summary>끝낼 때: 설정이 켜져 있으면 브라우저 기록을 지운다. 웹 엔진이 아직 파일을 쥐고 있어 못 지우면 다음 시작 때.</summary>
+    private void ClearBrowserDataOnExit()
+    {
+        if (!_settings.BrowserClearOnExit && !_settings.BrowserClearPending) return;
+        // 이번에 브라우저를 열지 않았으면 바로 지워진다. 열었으면 웹 엔진이 앱이 끝날 때까지 파일을 쥐고 있어
+        // (몇 초를 기다려도 안 놓음) 앱이 끝난 뒤 정리 작업(Program.RunBrowserDataCleaner)이 지운다.
+        bool ok = BrowserData.TryClear(BrowserWindow.UserDataDir);
+        if (!ok)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!,
+                    $"{Program.ClearBrowserDataArg} {Environment.ProcessId}") { UseShellExecute = false, CreateNoWindow = true });
+            }
+            catch (Exception ex) { Program.Log("[browser] clear helper " + ex.Message); }
+        }
+        ExitLog($"browser data cleared={ok}" + (ok ? "" : " → after exit"));
+        // 혹시 정리 작업도 못 지우면 다음 시작 때 브라우저를 열기 전에 지운다
+        if (_settings.BrowserClearPending != !ok) { _settings.BrowserClearPending = !ok; _settings.Save(); }
     }
 
     // ---------- 테마 ----------
@@ -176,6 +249,7 @@ public partial class MainWindow : Window
         SaveRecentCheck.IsChecked = _settings.SaveRecent;
         KeepPlaylistCheck.IsChecked = _settings.KeepPlaylist;
         KeepUrlListCheck.IsChecked = _settings.KeepUrlList;
+        BrowserClearCheck.IsChecked = _settings.BrowserClearOnExit;
         AutoNextCheck.IsChecked = _settings.AutoPlayNext;
         AutoFolderCheck.IsChecked = _settings.AutoQueueFolder;
         SeekCombo.SelectedIndex = Math.Max(0, Array.IndexOf(SeekChoices, _settings.SeekSeconds));
@@ -210,6 +284,8 @@ public partial class MainWindow : Window
         };
         KeepPlaylistCheck.IsCheckedChanged += (_, _) => { _settings.KeepPlaylist = KeepPlaylistCheck.IsChecked == true; SaveSettings(); };
         KeepUrlListCheck.IsCheckedChanged += (_, _) => { _settings.KeepUrlList = KeepUrlListCheck.IsChecked == true; SaveSettings(); };
+        BrowserClearCheck.IsCheckedChanged += (_, _) => { _settings.BrowserClearOnExit = BrowserClearCheck.IsChecked == true; SaveSettings(); };
+        BrowserClearNowButton.Click += async (_, _) => await ClearBrowserDataNowAsync();
         ResumeCheck.IsCheckedChanged +=(_, _) => { _settings.ResumePlayback = ResumeCheck.IsChecked == true; SaveSettings(); };
         SaveRecentCheck.IsCheckedChanged += (_, _) =>
         {

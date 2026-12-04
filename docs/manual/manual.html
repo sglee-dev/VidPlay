@@ -4,80 +4,132 @@
 <meta charset="utf-8">
 <title>VidPlay 사용설명서</title>
 <style>
-  @page { size: A4; margin: 16mm 15mm 18mm; }
+  @page { size: A4; margin: 15mm 15mm 17mm; }
   @page :first { margin: 0; }
   :root {
-    --ink: #1d1b2e; --sub: #5b5873; --line: #e4e1f0; --soft: #f5f3fc;
-    --brand: #7c5cff; --brand2: #4f8bff; --warn: #fff6e5; --warnline: #f3c56b;
+    --ink: #1c1930; --sub: #625e7c; --line: #e7e4f2; --soft: #f6f4fd; --soft2: #eef3ff;
+    --brand: #7c5cff; --brand2: #4f8bff; --brand3: #b45cff; --deep: #2a2452;
+    --warn: #fff7e8; --warnline: #f2b84b; --ok: #e9f8f1; --okline: #3cb98a;
   }
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { margin: 0; font-family: "Pretendard", "Malgun Gothic", "맑은 고딕", sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.68; background: #fff; }
-  h1, h2, h3 { line-height: 1.3; margin: 0; }
+  body { margin: 0; font-family: "Pretendard", "Malgun Gothic", "맑은 고딕", sans-serif; color: var(--ink);
+         font-size: 10.3pt; line-height: 1.72; background: #fff; word-break: keep-all; }
+  h1, h2, h3, h4 { line-height: 1.3; margin: 0; }
 
-  /* 표지 */
+  /* ---------- 표지 ---------- */
   .cover { height: 297mm; width: 210mm; position: relative; overflow: hidden; color: #fff; page-break-after: always;
-           background: radial-gradient(120% 80% at 85% 10%, #4f8bff 0%, transparent 55%), radial-gradient(90% 70% at 0% 100%, #b45cff 0%, transparent 60%), #17132e; }
-  .cover .inner { position: absolute; left: 22mm; right: 22mm; top: 58mm; }
-  .cover .logo { width: 30mm; height: 30mm; border-radius: 8mm; background: linear-gradient(135deg, #b07cff, #5b8cff); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
-  .cover .logo svg { width: 15mm; height: 15mm; }
-  .cover h1 { font-size: 46pt; letter-spacing: -1px; margin-top: 14mm; }
-  .cover .tag { font-size: 16pt; opacity: .92; margin-top: 3mm; }
-  .cover .pills { margin-top: 12mm; display: flex; flex-wrap: wrap; gap: 3mm; }
-  .cover .pills span { border: 1px solid rgba(255,255,255,.35); border-radius: 99px; padding: 1.4mm 4.5mm; font-size: 10pt; background: rgba(255,255,255,.08); }
-  .cover .shot { position: absolute; right: -14mm; bottom: 28mm; width: 170mm; border-radius: 4mm; box-shadow: 0 18px 50px rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.15); }
-  .cover .foot { position: absolute; left: 22mm; bottom: 14mm; font-size: 9.5pt; opacity: .8; }
+           background:
+             radial-gradient(70% 55% at 92% 4%, rgba(79,139,255,.95) 0%, transparent 60%),
+             radial-gradient(75% 60% at -5% 105%, rgba(180,92,255,.9) 0%, transparent 62%),
+             radial-gradient(40% 30% at 50% 55%, rgba(124,92,255,.25) 0%, transparent 70%),
+             #141029; }
+  .cover::before { content: ""; position: absolute; inset: 0; opacity: .13;
+           background-image: linear-gradient(rgba(255,255,255,.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.5) 1px, transparent 1px);
+           background-size: 12mm 12mm; mask-image: radial-gradient(80% 70% at 30% 35%, #000 20%, transparent 75%);
+           -webkit-mask-image: radial-gradient(80% 70% at 30% 35%, #000 20%, transparent 75%); }
+  .cover .inner { position: absolute; left: 22mm; right: 22mm; top: 46mm; }
+  .cover .badge { display: inline-block; font-size: 9pt; letter-spacing: .5px; padding: 1.2mm 3.6mm; border-radius: 99px;
+           background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); margin-bottom: 9mm; }
+  .cover .logo { width: 28mm; height: 28mm; border-radius: 8mm; background: linear-gradient(135deg, #b07cff, #5b8cff);
+           display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 34px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.35); }
+  .cover .logo svg { width: 14mm; height: 14mm; }
+  .cover h1 { font-size: 50pt; letter-spacing: -1.5px; margin-top: 11mm; font-weight: 800; }
+  .cover .tag { font-size: 15.5pt; opacity: .93; margin-top: 2.5mm; font-weight: 300; }
+  .cover .pills { margin-top: 10mm; display: flex; flex-wrap: wrap; gap: 2.6mm; max-width: 150mm; }
+  .cover .pills span { border: 1px solid rgba(255,255,255,.32); border-radius: 99px; padding: 1.3mm 4.2mm; font-size: 9.6pt; background: rgba(255,255,255,.08); }
+  .cover .shot { position: absolute; right: -16mm; bottom: 26mm; width: 168mm; border-radius: 4mm;
+           box-shadow: 0 22px 60px rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.18); transform: rotate(-2deg); }
+  .cover .foot { position: absolute; left: 22mm; bottom: 13mm; font-size: 9.3pt; opacity: .82; }
 
-  /* 목차 */
+  /* ---------- 차례 ---------- */
   .toc { page-break-after: always; }
-  .toc h2 { font-size: 22pt; margin: 4mm 0 8mm; }
-  .toc ol { list-style: none; padding: 0; margin: 0; counter-reset: t; }
-  .toc li { counter-increment: t; display: flex; align-items: baseline; gap: 4mm; padding: 3.2mm 0; border-bottom: 1px solid var(--line); font-size: 12pt; }
-  .toc li::before { content: counter(t, decimal-leading-zero); font-weight: 800; color: var(--brand); width: 10mm; }
-  .toc li small { color: var(--sub); font-size: 9.5pt; margin-left: auto; }
+  .toc .title { display: flex; align-items: baseline; gap: 4mm; margin: 2mm 0 7mm; }
+  .toc h2 { font-size: 24pt; letter-spacing: -.5px; }
+  .toc .title span { color: var(--sub); font-size: 10pt; }
+  .toc ol { list-style: none; padding: 0; margin: 0; counter-reset: t; display: grid; grid-template-columns: 1fr 1fr; gap: 3.2mm; }
+  .toc ol > li { counter-increment: t; display: flex; flex-direction: column; padding: 3.2mm 4mm 3.2mm 15mm; position: relative;
+           border: 1px solid var(--line); border-radius: 3mm; background: linear-gradient(180deg, #fff, #fbfaff); font-size: 11.5pt; font-weight: 700; color: var(--deep); }
+  .toc ol > li::before { content: counter(t, decimal-leading-zero); position: absolute; left: 4mm; top: 3.6mm; width: 8mm; height: 8mm; border-radius: 2.2mm;
+           background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; font-size: 8.6pt; font-weight: 800;
+           display: flex; align-items: center; justify-content: center; }
+  .toc ol > li small { color: var(--sub); font-size: 8.8pt; font-weight: 400; margin-top: .4mm; }
 
-  /* 본문 */
-  section { margin-bottom: 9mm; }
+  .new { margin-top: 8mm; border-radius: 4mm; padding: 5mm 6mm; color: #fff; page-break-inside: avoid;
+         background: linear-gradient(135deg, #5b45d6 0%, #4f8bff 100%); box-shadow: 0 8px 24px rgba(79,70,200,.25); }
+  .new h3 { color: #fff; margin: 0 0 3mm; font-size: 13pt; display: flex; align-items: center; gap: 2.5mm; }
+  .new h3 .v { font-size: 8.5pt; font-weight: 700; background: rgba(255,255,255,.2); border-radius: 99px; padding: .6mm 2.8mm; }
+  .new ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 6mm; }
+  .new li { position: relative; padding-left: 5mm; font-size: 9.5pt; line-height: 1.55; margin: 0; }
+  .new li::before { content: ""; position: absolute; left: 0; top: 2mm; width: 2.2mm; height: 2.2mm; border-radius: 50%; background: #fff; opacity: .85; }
+  .new b { color: #fff; }
+
+  /* ---------- 본문 ---------- */
+  section { margin-bottom: 8mm; }
   section.page { page-break-before: always; }
-  .chap { display: flex; align-items: center; gap: 4mm; margin-bottom: 5mm; padding-bottom: 3mm; border-bottom: 2px solid var(--ink); }
-  .chap .no { font-size: 11pt; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--brand), var(--brand2)); border-radius: 2.5mm; padding: 1mm 3mm; }
-  .chap h2 { font-size: 19pt; }
-  h3 { font-size: 12.5pt; margin: 6mm 0 2mm; color: #2b2550; }
-  p { margin: 0 0 2.5mm; }
+  .chap { page-break-after: avoid; break-after: avoid; }
+  .chap { position: relative; display: flex; align-items: center; gap: 4.5mm; margin-bottom: 6mm; padding: 4.5mm 5mm;
+          border-radius: 3.5mm; background: linear-gradient(120deg, var(--soft) 0%, var(--soft2) 100%); border: 1px solid var(--line); }
+  .chap::after { content: ""; position: absolute; left: 0; top: 4mm; bottom: 4mm; width: 1.2mm; border-radius: 0 1mm 1mm 0;
+          background: linear-gradient(180deg, var(--brand3), var(--brand2)); }
+  .chap .no { font-size: 13pt; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--brand), var(--brand2));
+          border-radius: 3mm; width: 12mm; height: 12mm; display: flex; align-items: center; justify-content: center;
+          box-shadow: 0 4px 12px rgba(124,92,255,.35); flex: none; }
+  .chap h2 { font-size: 19pt; letter-spacing: -.4px; color: var(--deep); }
+  h3 { font-size: 12.3pt; margin: 6.5mm 0 2.2mm; color: var(--deep); display: flex; align-items: center; gap: 2mm; page-break-after: avoid; break-after: avoid; }
+  h3::before { content: ""; width: 1.4mm; height: 4.4mm; border-radius: 1mm; background: linear-gradient(180deg, var(--brand), var(--brand2)); }
+  p { margin: 0 0 2.6mm; }
   ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
-  li { margin: .8mm 0; }
-  b { color: #2b2550; }
-  kbd { display: inline-block; min-width: 6mm; text-align: center; font-family: "Consolas", "Malgun Gothic", monospace; font-size: 9pt; padding: .2mm 1.6mm; border: 1px solid #c9c4df; border-bottom-width: 2px; border-radius: 1.2mm; background: #fbfaff; color: #2b2550; }
+  li { margin: .9mm 0; }
+  li::marker { color: var(--brand); }
+  b { color: var(--deep); }
+  kbd { display: inline-block; min-width: 6mm; text-align: center; font-family: "Consolas", "Malgun Gothic", monospace; font-size: 8.8pt;
+        padding: .1mm 1.7mm; border: 1px solid #cfc9e6; border-bottom-width: 2.2px; border-radius: 1.4mm;
+        background: linear-gradient(180deg, #fff, #f3f1fb); color: var(--deep); }
 
-  figure { margin: 4mm 0 5mm; page-break-inside: avoid; }
-  figure img { width: 100%; display: block; border-radius: 2.5mm; border: 1px solid var(--line); box-shadow: 0 4px 16px rgba(40,30,90,.12); }
-  figcaption { font-size: 9pt; color: var(--sub); margin-top: 2mm; text-align: center; }
+  figure { margin: 4mm 0 5.5mm; page-break-inside: avoid; }
+  figure img { width: 100%; display: block; border-radius: 3mm; border: 1px solid var(--line); box-shadow: 0 8px 26px rgba(40,30,90,.16); }
+  figcaption { font-size: 8.9pt; color: var(--sub); margin-top: 2.6mm; text-align: center; }
+  figcaption::before { content: "▲ "; color: var(--brand); font-size: 7pt; }
 
   .steps { counter-reset: s; list-style: none; padding: 0; }
-  .steps > li { counter-increment: s; position: relative; padding-left: 11mm; margin: 2.5mm 0; }
-  .steps > li::before { content: counter(s); position: absolute; left: 0; top: .2mm; width: 7mm; height: 7mm; border-radius: 50%; background: var(--soft); border: 1.5px solid var(--brand); color: var(--brand); font-weight: 800; font-size: 9.5pt; display: flex; align-items: center; justify-content: center; }
+  .steps > li { counter-increment: s; position: relative; padding: 2.6mm 4mm 2.6mm 14mm; margin: 2.4mm 0;
+                border: 1px solid var(--line); border-radius: 3mm; background: #fff; }
+  .steps > li::before { content: counter(s); position: absolute; left: 3.6mm; top: 2.8mm; width: 7mm; height: 7mm; border-radius: 50%;
+                background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; font-weight: 800; font-size: 9pt;
+                display: flex; align-items: center; justify-content: center; }
 
-  .note, .tip { border-radius: 2.5mm; padding: 3mm 4mm; margin: 3mm 0 4mm; page-break-inside: avoid; font-size: 9.8pt; }
-  .tip { background: var(--soft); border-left: 4px solid var(--brand); }
-  .note { background: var(--warn); border-left: 4px solid var(--warnline); }
-  .tip b:first-child, .note b:first-child { display: block; margin-bottom: .8mm; }
+  .note, .tip { position: relative; border-radius: 3mm; padding: 3.4mm 4.5mm 3.4mm 13mm; margin: 3.5mm 0 4.5mm; page-break-inside: avoid; font-size: 9.7pt; }
+  .tip { background: var(--soft); border: 1px solid #e3dcff; }
+  .note { background: var(--warn); border: 1px solid #f6dcaa; }
+  .tip::before, .note::before { position: absolute; left: 4mm; top: 3.4mm; width: 6mm; height: 6mm; border-radius: 50%;
+                display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 9pt; color: #fff; }
+  .tip::before { content: "i"; background: linear-gradient(135deg, var(--brand), var(--brand2)); font-family: Georgia, serif; font-style: italic; }
+  .note::before { content: "!"; background: var(--warnline); }
+  .tip b:first-child, .note b:first-child { display: block; margin-bottom: .8mm; font-size: 10.2pt; }
 
-  table { width: 100%; border-collapse: collapse; margin: 3mm 0 4mm; font-size: 9.8pt; page-break-inside: avoid; }
-  th { text-align: left; background: #2b2550; color: #fff; padding: 2mm 3mm; font-weight: 700; }
-  th:first-child { border-top-left-radius: 2mm; } th:last-child { border-top-right-radius: 2mm; }
-  td { padding: 2mm 3mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; margin: 3.5mm 0 4.5mm; font-size: 9.6pt; page-break-inside: avoid;
+          border: 1px solid var(--line); border-radius: 3mm; overflow: hidden; box-shadow: 0 3px 12px rgba(40,30,90,.06); }
+  th { text-align: left; background: linear-gradient(120deg, #2f2860, #3c3488); color: #fff; padding: 2.2mm 3.5mm; font-weight: 700; font-size: 9.4pt; }
+  td { padding: 2.1mm 3.5mm; border-top: 1px solid var(--line); vertical-align: top; }
   tr:nth-child(even) td { background: #faf9fe; }
-  td:first-child { white-space: nowrap; }
+  td:first-child { white-space: nowrap; font-weight: 600; color: var(--deep); }
 
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
-  .card { border: 1px solid var(--line); border-radius: 3mm; padding: 3.5mm 4mm; background: #fff; page-break-inside: avoid; }
-  .card h4 { margin: 0 0 1.5mm; font-size: 11pt; color: var(--brand); }
-  .card p { margin: 0; font-size: 9.6pt; color: #3a3656; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4.5mm; margin: 3mm 0; }
+  .card { position: relative; border: 1px solid var(--line); border-radius: 3.5mm; padding: 4mm 4.5mm 4mm; background: #fff;
+          page-break-inside: avoid; box-shadow: 0 3px 12px rgba(40,30,90,.06); overflow: hidden; }
+  .card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1.1mm; background: linear-gradient(90deg, var(--brand3), var(--brand2)); }
+  .card h4 { margin: .5mm 0 1.6mm; font-size: 10.8pt; color: var(--deep); display: flex; align-items: center; gap: 2mm; }
+  .card h4::before { content: ""; width: 2.4mm; height: 2.4mm; border-radius: .8mm; background: linear-gradient(135deg, var(--brand), var(--brand2)); flex: none; }
+  .card p { margin: 0; font-size: 9.4pt; color: #3a3656; }
 
-  .faq dt { font-weight: 800; color: #2b2550; margin-top: 4mm; }
-  .faq dt::before { content: "Q. "; color: var(--brand); }
-  .faq dd { margin: 1mm 0 0 0; padding-left: 5.5mm; }
-  .end { text-align: center; color: var(--sub); font-size: 9pt; margin-top: 12mm; }
+  .faq { margin: 0; }
+  .faq dt { font-weight: 800; color: var(--deep); margin-top: 3.2mm; padding: 2.4mm 4mm 0; border: 1px solid var(--line); border-bottom: 0;
+            border-radius: 3mm 3mm 0 0; background: var(--soft); page-break-after: avoid; }
+  .faq dt::before { content: "Q"; display: inline-flex; width: 5.5mm; height: 5.5mm; border-radius: 1.6mm; margin-right: 2.4mm; align-items: center; justify-content: center;
+            background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; font-size: 8.5pt; vertical-align: 1px; }
+  .faq dd { margin: 0; padding: 1.2mm 4mm 2.6mm 12mm; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 3mm 3mm; background: var(--soft); page-break-inside: avoid; }
+  .end { text-align: center; color: var(--sub); font-size: 8.8pt; margin-top: 12mm; padding-top: 5mm; border-top: 1px solid var(--line); }
 </style>
 </head>
 <body>
@@ -85,18 +137,19 @@
 <!-- 표지 -->
 <div class="cover">
   <div class="inner">
+    <div class="badge">사용설명서 · 버전 0.1.6</div>
     <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M10 8.5v7l6-3.5z" fill="#fff"/></svg></div>
     <h1>VidPlay</h1>
     <div class="tag">윈도우 동영상 플레이어 · 사용설명서</div>
-    <div class="pills"><span>코덱 설치 없이 재생</span><span>유튜브 · 동영상 사이트 재생</span><span>미니 브라우저</span><span>길게 눌러 배속</span><span>자막 자동 표시</span></div>
+    <div class="pills"><span>코덱 설치 없이 재생</span><span>유튜브 · 동영상 사이트 재생</span><span>미니 브라우저 · 시크릿 모드</span><span>길게 눌러 배속</span><span>자막 자동 표시</span></div>
   </div>
   <img class="shot" src="images/05-gear.png" alt="">
-  <div class="foot">버전 0.1.4 · 2026년 12월 · github.com/sglee-dev/VidPlay</div>
+  <div class="foot">버전 0.1.6 · 2026년 12월 · github.com/sglee-dev/VidPlay</div>
 </div>
 
 <!-- 목차 -->
 <div class="toc">
-  <h2>차례</h2>
+  <div class="title"><h2>차례</h2><span>필요한 곳부터 골라 읽으세요</span></div>
   <ol>
     <li>설치하기 <small>내려받기 · 처음 실행</small></li>
     <li>영상 열기 <small>끌어다 놓기 · 파일 열기 · 플레이리스트</small></li>
@@ -110,14 +163,25 @@
     <li>미니 브라우저 <small>웹 보기 · URL 리스트 · 동영상 링크 바로 재생</small></li>
     <li>자주 묻는 질문 <small>문제가 생겼을 때</small></li>
   </ol>
-  <div class="tip" style="margin-top:10mm"><b>이 설명서의 그림</b>그림 속 영상 화면과 영상 제목 · 채널 정보는 흐리게 처리했습니다. 실제 앱에서는 선명하게 보입니다.</div>
+  <div class="new">
+    <h3>새로워진 기능 <span class="v">0.1.6</span></h3>
+    <ul>
+      <li><b>미니 브라우저 시크릿 모드</b> — 주소창 옆 아이콘으로 켜고 끔</li>
+      <li><b>브라우저 기록 지우기</b> — 끌 때마다 또는 지금 바로</li>
+      <li><b>위 · 아래 띠에 마우스</b>를 가져가면 숨은 정보가 다시 보임</li>
+      <li><b>길게 눌러 배속</b>하는 동안 영상만 깔끔하게</li>
+      <li><b>화면 캡처 알림</b>을 구석에 작게 — 영상을 가리지 않음</li>
+      <li><b>소리만 있는 파일</b>은 음표 아이콘으로 표시</li>
+    </ul>
+  </div>
+  <div class="tip" style="margin-top:6mm"><b>이 설명서의 그림</b>그림 속 영상 화면과 영상 제목 · 채널 정보는 흐리게 처리했습니다. 실제 앱에서는 선명하게 보입니다.</div>
 </div>
 
 <!-- 1 설치 -->
 <section>
   <div class="chap"><span class="no">01</span><h2>설치하기</h2></div>
   <ol class="steps">
-    <li><b>내려받기</b> — <b>github.com/sglee-dev/VidPlay</b> 의 <b>Releases</b> 에서 <kbd>VidPlay-Setup-0.1.4.exe</kbd>(약 57MB)를 받습니다.</li>
+    <li><b>내려받기</b> — <b>github.com/sglee-dev/VidPlay</b> 의 <b>Releases</b> 에서 <kbd>VidPlay-Setup-0.1.6.exe</kbd>(약 60MB)를 받습니다.</li>
     <li><b>설치</b> — 받은 파일을 실행합니다. 관리자 권한이 필요 없고 내 사용자 폴더에 설치됩니다.</li>
     <li><b>연결 프로그램(선택)</b> — 설치 중 <b>'Open with' 에 추가</b>를 체크하면 탐색기에서 영상 파일을 오른쪽 클릭 → <b>연결 프로그램 → VidPlay</b> 로 열 수 있습니다. 기본 프로그램을 억지로 바꾸지는 않습니다.</li>
     <li><b>실행</b> — 시작 메뉴의 <b>VidPlay</b>. 처음 한 번은 코덱 목록을 만드느라 창이 뜨기까지 몇 초 걸립니다.</li>
@@ -178,7 +242,7 @@
     <tr><th>동작</th><th>결과</th></tr>
     <tr><td>영상 클릭</td><td>재생 / 일시정지</td></tr>
     <tr><td>영상 더블클릭</td><td>전체 화면 켜기 / 끄기</td></tr>
-    <tr><td><b>영상 길게 누르기</b></td><td><b>누르는 동안 빠르게 재생</b>(기본 2배속, 소리도 함께). 손을 떼면 원래 속도로 — 멈추지 않습니다</td></tr>
+    <tr><td><b>영상 길게 누르기</b></td><td><b>누르는 동안 빠르게 재생</b>(기본 2배속, 소리도 함께). 손을 떼면 원래 속도로 — 멈추지 않습니다. 빠르게 보는 동안에는 위 · 아래 정보 없이 영상과 배속 표시만 보입니다. 전체 화면 · 극장 · 미니에서는 화면 맨 위 · 맨 아래 띠를 뺀 가운데에서 누릅니다</td></tr>
     <tr><td>휠</td><td>볼륨 크게 / 작게</td></tr>
     <tr><td>탐색 막대에 올리기</td><td>그 위치의 시간 · 챕터 미리 보기</td></tr>
   </table>
@@ -188,14 +252,15 @@
     <div class="card"><h4>← 길게 (2초 넘게)</h4><p>누르는 동안 거꾸로 감기. 짧게 누르면 5초 뒤로 갑니다.</p></div>
   </div>
   <h3>화면 정보 자동 숨김</h3>
-  <p><b>전체 화면 · 극장 · 미니 모드</b>에서 재생 중 <b>3초 동안 아무 입력이 없으면</b> 제목과 버튼이 부드럽게 사라지고 영상만 남습니다. 다시 보려면 <b>영상을 한 번 클릭</b>하세요. 이때의 클릭은 일시정지하지 않고 정보만 다시 보여 줍니다. 보통 창에서는 사이드바 · 제목 · 플레이리스트 · 컨트롤 막대가 늘 보입니다.</p>
+  <p><b>전체 화면 · 극장 · 미니 모드</b>에서 재생 중 <b>3초 동안 아무 입력이 없으면</b> 제목과 버튼이 부드럽게 사라지고 영상만 남습니다. 다시 보려면 마우스를 <b>화면 맨 위 띠</b>(제목 · 캡처 버튼 자리)나 <b>맨 아래 띠</b>(재생 막대 · 컨트롤 · 설정 자리)로 가져가거나, <b>영상을 한 번 클릭</b>하세요. 그 띠에 마우스를 두는 동안은 계속 보이고, 이때의 클릭은 일시정지하지 않고 정보만 다시 보여 줍니다. 숨긴 채 다음 영상으로 넘어가도 파일 이름이 다시 뜨지 않습니다. 보통 창에서는 사이드바 · 제목 · 플레이리스트 · 컨트롤 막대가 늘 보입니다.</p>
   <h3>아래 버튼 줄</h3>
   <table>
     <tr><th>왼쪽</th><th>오른쪽</th></tr>
     <tr><td>이전 · 재생/일시정지 · 다음 · 볼륨 · 시간</td><td>화질 표시 · 자막(CC) · 속도 · 톱니바퀴 · 화면 캡처 · 미니 · 극장 · 전체 화면</td></tr>
   </table>
   <p><b>화질 표시</b> — 자막(CC) 버튼 왼쪽에 지금 재생 중인 영상의 화질이 <b>1080p</b> · <b>4K</b> 처럼 나옵니다(세로 영상에서도 보임). 유튜브를 자동 화질로 볼 때는 <b>AUTO</b>, 화질이 바뀌면 바로 다시 표시되고, 누르면 화질 메뉴가 열립니다.</p>
-  <p>창 제목 줄에는 버전(예: <b>Ver 0.1.4</b>)과 지금 보는 영상 제목이 나옵니다.</p>
+  <p><b>화면 캡처</b>(<kbd>P</kbd> 또는 카메라 버튼)는 영상 화면만 원본 해상도 그대로 저장합니다. 버튼 · 알림 · 직접 넣은 자막 파일의 글자는 들어가지 않고, 저장했다는 알림은 영상을 가리지 않게 오른쪽 아래에 작게 나옵니다.</p>
+  <p>창 제목 줄에는 버전(예: <b>Ver 0.1.6</b>)과 지금 보는 영상 제목이 나옵니다.</p>
   <p>창이 좁으면 덜 쓰는 버튼은 자동으로 숨고, 같은 기능은 단축키나 톱니바퀴 메뉴로 쓸 수 있습니다.</p>
 </section>
 
@@ -278,7 +343,7 @@
     <tr><td>유튜브</td><td>기본 화질 · 기본 음성 · 기본 자막, H.264 우선, 협찬 · 홍보 구간 건너뛰기</td></tr>
     <tr><td>화면 캡처</td><td>캡처한 사진을 저장할 폴더</td></tr>
     <tr><td>영상 엔진</td><td>영상 방향에 맞춰 창 모양 자동 조절, 하드웨어 디코딩(GPU 가속, 다음 실행부터 적용)</td></tr>
-    <tr><td>종료</td><td>종료 시 플레이리스트 저장 · 종료 시 URL 리스트 저장(각각 정함, 기본은 저장 안 함 — 끌 때 비움)</td></tr>
+    <tr><td>종료</td><td>종료 시 플레이리스트 저장 · 종료 시 URL 리스트 저장(각각 정함, 기본은 저장 안 함 — 끌 때 비움), <b>종료 시 미니 브라우저 기록 지우기</b>(쿠키 · 방문 기록 · 캐시 · 사이트 저장 정보, 기본 꺼짐)와 쌓인 크기를 보여 주는 <b>지금 지우기</b> 버튼</td></tr>
     <tr><td>업데이트</td><td>시작할 때 새 버전 확인, 지금 확인</td></tr>
   </table>
   <h3>업데이트</h3>
@@ -295,11 +360,15 @@
     <div class="card"><h4>URL 리스트</h4><p>오른쪽 리스트에 주소나 파일(txt · 즐겨찾기 HTML · 오피스 문서 · pdf, 폴더도 가능)을 끌어다 놓거나 <kbd>Ctrl</kbd>+<kbd>V</kbd> 로 모읍니다. 각 줄에 페이지 제목과 사이트 이름이 보이고, <b>줄을 누르면 그 주소로 이동</b>합니다(동영상 링크면 플레이어에서 재생).</p></div>
     <div class="card"><h4>저장 · 불러오기</h4><p>⋮ 메뉴 또는 <kbd>Ctrl</kbd>+<kbd>S</kbd> · <kbd>Ctrl</kbd>+<kbd>O</kbd> 로 리스트를 텍스트 · 엑셀 · 즐겨찾기 HTML · CSV · JSON 파일로 저장하고 다시 불러옵니다. 리스트는 오른쪽으로 접었다 펼 수 있습니다.</p></div>
   </div>
-  <div class="tip"><b>끝낼 때 리스트</b>기본으로는 앱을 끌 때 플레이리스트와 URL 리스트를 비웁니다. 다음에도 그대로 보려면 <b>설정 › 종료</b>에서 각각 켜세요.</div>
+  <div class="grid2">
+    <div class="card"><h4>시크릿 모드</h4><p>주소창 오른쪽의 <b>모자 · 안경 아이콘</b>을 누르면 켜지고(아이콘이 보라색으로 채워짐), 다시 누르면 꺼집니다. 켜져 있는 동안 본 방문 기록 · 쿠키 · 로그인은 끄거나 창을 닫으면 남지 않습니다. 기본은 꺼짐이고, 마지막에 고른 상태로 다음에도 열립니다.</p></div>
+    <div class="card"><h4>기록 지우기</h4><p>미니 브라우저의 쿠키 · 방문 기록 · 캐시는 이 PC 에 남아 다음에도 로그인 상태가 이어집니다. 끌 때마다 지우려면 <b>설정 › 종료</b>의 '종료 시 미니 브라우저 기록 지우기'를 켜고, 바로 지우려면 '지금 지우기'를 누르세요. 프로그램을 제거하면 기록도 함께 지워집니다.</p></div>
+  </div>
+  <div class="tip"><b>끝낼 때 리스트</b>기본으로는 앱을 끌 때 플레이리스트와 URL 리스트를 비웁니다. 다음에도 그대로 보려면 <b>설정 › 종료</b>에서 각각 켜세요. URL 리스트를 저장하도록 켜 두면 미니 브라우저도 마지막에 보던 주소로 열리고, 꺼 두면 빈 페이지로 시작합니다.</div>
 </section>
 
 <!-- 11 FAQ -->
-<section>
+<section class="page">
   <div class="chap"><span class="no">11</span><h2>자주 묻는 질문</h2></div>
   <dl class="faq">
     <dt>처음 실행할 때 창이 늦게 떠요.</dt>
@@ -319,7 +388,7 @@
     <dt>최근에 본 영상 목록이 남지 않아요.</dt>
     <dd>기본값이 '저장 안 함'입니다. 설정 › 재생 › 최근 재생 기록 저장을 켜세요.</dd>
   </dl>
-  <div class="end">VidPlay 0.1.4 · MIT License · LibVLC(LGPL) 사용 · 문의와 소스: github.com/sglee-dev/VidPlay</div>
+  <div class="end">VidPlay 0.1.6 · MIT License · LibVLC(LGPL) 사용 · 문의와 소스: github.com/sglee-dev/VidPlay</div>
 </section>
 
 </body>

@@ -73,6 +73,10 @@ public sealed class AppSettings
     public int BrowserUBlockChoice { get; set; } = 0;
     /// <summary>브라우저 프로필에 등록해 둔 uBlock Origin Lite 버전 (바뀌면 다시 등록).</summary>
     public string BrowserUBlockRegistered { get; set; } = "";
+    /// <summary>팝업을 허용한 사이트 (예: naver.com). 이 사이트에서 여는 팝업은 막지 않고 팝업 창으로 연다.</summary>
+    public List<string> BrowserPopupSites { get; set; } = new();
+    /// <summary>시크릿 모드(방문 기록 · 쿠키를 남기지 않음). 기본은 꺼짐, 마지막에 고른 대로 다음에도 연다.</summary>
+    public bool BrowserPrivate { get; set; } = false;
     public bool BrowserShowList { get; set; } = true;
     public string BrowserLastUrl { get; set; } = "";
     /// <summary>창 위치 · 크기 (X, Y, 폭, 높이). 비어 있으면 화면 오른쪽 아래.</summary>
@@ -89,6 +93,10 @@ public sealed class AppSettings
     public bool KeepPlaylist { get; set; } = false;
     /// <summary>끝낼 때 미니 브라우저의 URL 리스트를 저장해 다음 실행 때 그대로 보여 준다. 기본은 저장하지 않음.</summary>
     public bool KeepUrlList { get; set; } = false;
+    /// <summary>끝낼 때 미니 브라우저 기록(쿠키 · 방문 기록 · 캐시 · 사이트 저장 정보 · 로그인 상태)을 지운다. 기본은 지우지 않음(로그인 유지).</summary>
+    public bool BrowserClearOnExit { get; set; } = false;
+    /// <summary>끝낼 때 웹 엔진이 파일을 쥐고 있어 못 지웠으면 true → 다음 시작 때 브라우저를 열기 전에 지운다.</summary>
+    public bool BrowserClearPending { get; set; } = false;
     public List<SavedPlayItem> SavedPlaylist { get; set; } = new();
     /// <summary>저장할 때 재생 중이던 줄 (없으면 -1).</summary>
     public int SavedPlaylistIndex { get; set; } = -1;
@@ -116,7 +124,7 @@ public sealed class AppSettings
                 // 기록 안 함이면 예전 파일에 남은 목록도 쓰지 않는다.
                 if (!s.SaveRecent) { s.Recent.Clear(); s.OnlineTitles.Clear(); }
                 // 종료 시 저장하지 않기로 했으면 예전 파일에 남은 리스트도 쓰지 않는다.
-                if (!s.KeepUrlList) s.BrowserUrls.Clear();
+                if (!s.KeepUrlList) { s.BrowserUrls.Clear(); s.BrowserLastUrl = ""; }
                 if (!s.KeepPlaylist) { s.SavedPlaylist.Clear(); s.SavedPlaylistIndex = -1; }
                 return s;
             }

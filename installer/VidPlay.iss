@@ -47,6 +47,10 @@ Source: "..\artifacts\publish\win-x64\*"; DestDir: "{app}"; Flags: ignoreversion
 ; 이전 버전의 오래된 플러그인과 libvlc 플러그인 캐시를 지운다 (새 플러그인 목록을 다시 만들게)
 Type: filesandordirs; Name: "{app}\libvlc"
 
+[UninstallDelete]
+; 미니 브라우저 기록(쿠키 · 방문 기록 · 캐시 · 사이트 저장 정보) — 프로그램을 지우면 함께 지운다 (설정 파일은 남김)
+Type: filesandordirs; Name: "{localappdata}\VidPlay\browser"
+
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon

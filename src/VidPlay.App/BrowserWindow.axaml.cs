@@ -41,8 +41,12 @@ public partial class BrowserWindow : Window
     private static readonly SemaphoreSlim TitleGate = new(4);
     private readonly HashSet<string> _titleTried = new(StringComparer.Ordinal);
 
-    public static string UserDataDir => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VidPlay", "browser");
+    public static string UserDataDir =>
+#if DEBUG
+        // 개발 빌드 시험용: 실제 브라우저 기록(로그인 · 쿠키)을 건드리지 않고 다른 폴더로 시험한다
+        Environment.GetEnvironmentVariable("VIDPLAY_BROWSER_DIR") is { Length: > 0 } testDir ? testDir :
+#endif
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VidPlay", "browser");
 
     public BrowserWindow() : this(new AppSettings(), () => { }) { }   // 디자이너용
 
@@ -66,8 +70,11 @@ public partial class BrowserWindow : Window
         UpdatePinUi();
         UpdateListToggleUi();
         UpdateShieldUi();
+        Web.SetInPrivate(_s.BrowserPrivate);   // 마지막에 고른 시크릿 모드 그대로
+        UpdatePrivateUi();
 
         // ---- 버튼 ----
+        PrivateButton.Click += (_, _) => TogglePrivate();
         BackButton.Click += (_, _) => { if (_core?.CanGoBack == true) _core.GoBack(); };
         ForwardButton.Click += (_, _) => { if (_core?.CanGoForward == true) _core.GoForward(); };
         ReloadButton.Click += (_, _) => { if (_loading) _core?.Stop(); else _core?.Reload(); };
@@ -76,6 +83,13 @@ public partial class BrowserWindow : Window
         UrlCollapseButton.Click += (_, _) => SetListOpen(false);
         UrlExpandButton.Click += (_, _) => SetListOpen(true);
         ShieldToggleItem.Click += async (_, _) => { _s.BrowserShield = !_s.BrowserShield; _save(); await ApplyShieldAsync(); };
+        PopupSiteItem.Click += (_, _) => TogglePopupSite();
+        PopupClearItem.Click += (_, _) =>
+        {
+            int n = _s.BrowserPopupSites.Count;
+            _s.BrowserPopupSites.Clear(); _save(); UpdateShieldUi();
+            ShowInfo("shield-check", $"팝업 허용한 사이트 {n}곳을 모두 지웠습니다. 이제 모든 사이트의 팝업을 막습니다.", seconds: 5);
+        };
         UBlockInstallItem.Click += (_, _) => { _s.BrowserUBlockChoice = 1; _save(); _ubolTask = PrepareUBlockAsync(force: true, quiet: false); };
         UBlockUpdateItem.Click += (_, _) => _ubolTask = PrepareUBlockAsync(force: true, quiet: false);
         InfoClose.Click += (_, _) => HideInfo();
@@ -165,9 +179,14 @@ public partial class BrowserWindow : Window
             core.WebResourceRequested += OnWebResourceRequested;
 
             await ApplyShieldAsync();
-            // 마지막 주소가 동영상이면(예전 버전에서 보던 것) 열 때마다 플레이어로 보내지 않게 첫 페이지로 시작
-            var start = BrowserAddress.IsWebUrl(_s.BrowserLastUrl) && !IsVideoUrl(_s.BrowserLastUrl) ? _s.BrowserLastUrl : BrowserAddress.HomeUrl;
+            // 시작 주소: 설정의 '종료 시 URL 리스트 저장' 이 켜져 있으면 마지막에 보던 주소 그대로, 꺼져 있으면 빈 페이지.
+            // (마지막 주소가 동영상이면 — 예전 버전에서 보던 것 — 열 때마다 플레이어로 보내지 않게 첫 페이지로)
+            string start = _pendingUrl
+                ?? (!_s.KeepUrlList ? "about:blank"
+                    : BrowserAddress.IsWebUrl(_s.BrowserLastUrl) && !IsVideoUrl(_s.BrowserLastUrl) ? _s.BrowserLastUrl : BrowserAddress.HomeUrl);
+            _pendingUrl = null;
             core.Navigate(start);
+            if (start == "about:blank") AddressBox.Focus();   // 빈 페이지면 바로 주소를 입력할 수 있게
         }
         catch (Exception ex) { ShowWebError(ex); }
     }
@@ -189,12 +208,14 @@ public partial class BrowserWindow : Window
     // 이동 · 주소 · 제목
     // ======================================================================
 
+    private string? _pendingUrl;   // 웹 화면이 준비되기 전에 입력한 주소
+
     /// <summary>주소창 입력(주소 또는 검색어)으로 이동한다.</summary>
     public void Go(string? input)
     {
         var url = BrowserAddress.Resolve(input);
         if (url == null) { ShowInfo("x", "열 수 없는 주소입니다.", seconds: 4); return; }
-        if (_core == null) { _s.BrowserLastUrl = url; return; }   // 준비되면 이 주소로 시작
+        if (_core == null) { _pendingUrl = url; return; }   // 준비되면 이 주소로 시작
         _core.Navigate(url);
         Web.FocusWeb();
     }
@@ -206,7 +227,8 @@ public partial class BrowserWindow : Window
     {
         var src = _core?.Source;
         if (!AddressBox.IsFocused) AddressBox.Text = DisplayAddress(src);
-        if (BrowserAddress.IsWebUrl(src)) _s.BrowserLastUrl = src!;
+        if (BrowserAddress.IsWebUrl(src) && !Web.InPrivate) _s.BrowserLastUrl = src!;   // 시크릿 모드에서 본 주소는 남기지 않는다
+        UpdateShieldUi();   // 방패 메뉴의 '이 사이트 팝업 허용' 이 지금 사이트를 가리키게
         foreach (var it in _items) it.IsCurrent = SameUrl(it.Url, src);
         // 지금 보는 페이지가 리스트에 있으면 그 줄을 강조 (없으면 마지막으로 고른 줄을 그대로 둔다)
         if (_items.FirstOrDefault(i => i.IsCurrent) is { } cur && !ReferenceEquals(UrlList.SelectedItem, cur))
@@ -306,25 +328,88 @@ public partial class BrowserWindow : Window
         // 새 창으로 여는 동영상 링크(가운데 클릭 등)도 영상플레이어로
         if (e.IsUserInitiated && _playVideo != null && DivertVideoNavigation(uri)) return;
         bool web = BrowserAddress.IsWebUrl(uri);
+        var page = _core?.Source;
+        // 팝업을 허용한 사이트: 막지 않고 진짜 팝업 창으로 연다 (로그인 · 결제 창은 원래 페이지와 이어져 있어야 동작한다)
+        if (_s.BrowserShield && _env != null && PopupAllowList.IsAllowed(_s.BrowserPopupSites, page)
+            && !(web && BasicBlocklist.IsBlocked(uri)))
+        {
+            OpenPopupWindow(e);
+            return;
+        }
         if (!_s.BrowserShield)
         {
             if (web) _core?.Navigate(uri);
             return;
         }
-        if (web && e.IsUserInitiated && !BasicBlocklist.IsBlocked(uri) && BrowserAddress.SameSite(uri, _core?.Source))
+        if (web && e.IsUserInitiated && !BasicBlocklist.IsBlocked(uri) && BrowserAddress.SameSite(uri, page))
         {
             _core?.Navigate(uri);
             return;
         }
         _blockedPopups++;
         UpdateShieldUi();
-        if (!web) return;   // 빈 창(about:blank)으로 여는 팝업은 조용히 막는다
-        // 사용자가 직접 누른 다른 사이트 링크일 수도 있으니 열 수 있게 알려 준다
-        var host = Uri.TryCreate(uri, UriKind.Absolute, out var u) ? u.Host : uri;
-        ShowInfo("shield-check", $"팝업을 막았습니다: {host}",
-            ("이 창에서 열기", () => { HideInfo(); _core?.Navigate(uri); }),
-            ("URL 리스트에 추가", () => { HideInfo(); AddUrls(new[] { uri }); }),
-            seconds: 10);
+        // 빈 창(about:blank)으로 여는 팝업은 사용자가 누른 것이 아니면 조용히 막는다 (누른 것이면 로그인 · 결제 창일 수 있어 알린다)
+        if (!web && !e.IsUserInitiated) return;
+        var site = PopupAllowList.SiteOfUrl(page);
+        var host = web && Uri.TryCreate(uri, UriKind.Absolute, out var u) ? u.Host : site ?? "";
+        (string, Action)? allow = site == null ? null : ("이 사이트 팝업 허용", () =>
+        {
+            PopupAllowList.Allow(_s.BrowserPopupSites, page); _save(); UpdateShieldUi();
+            ShowInfo("shield-check", $"{site} 의 팝업을 허용했습니다. 방금 누른 버튼 · 링크를 다시 눌러 주세요.", seconds: 8);
+        });
+        if (web)
+            ShowInfo("shield-check", $"팝업을 막았습니다: {host}", allow,
+                ("이 창에서 열기", () => { HideInfo(); _core?.Navigate(uri); }), seconds: 12,
+                a3: ("URL 리스트에 추가", () => { HideInfo(); AddUrls(new[] { uri }); }));
+        else
+            ShowInfo("shield-check", $"{site} 에서 연 팝업 창을 막았습니다.", allow, seconds: 12);
+    }
+
+    // ---------- 팝업 허용 ----------
+
+    /// <summary>방패 메뉴: 지금 보는 사이트의 팝업을 허용하거나 허용을 푼다.</summary>
+    private void TogglePopupSite()
+    {
+        var page = _core?.Source;
+        var site = PopupAllowList.SiteOfUrl(page);
+        if (site == null) return;
+        bool now = PopupAllowList.IsAllowed(_s.BrowserPopupSites, page);
+        if (now) PopupAllowList.Disallow(_s.BrowserPopupSites, page);
+        else PopupAllowList.Allow(_s.BrowserPopupSites, page);
+        _save();
+        UpdateShieldUi();
+        ShowInfo("shield-check", now ? $"{site} 의 팝업을 다시 막습니다." : $"{site} 의 팝업을 허용했습니다. 팝업은 따로 작은 창으로 열립니다.", seconds: 5);
+    }
+
+    /// <summary>
+    /// 허용한 사이트의 팝업을 작은 팝업 창으로 연다. 같은 웹 엔진 · 같은 프로필(시크릿 모드면 시크릿)로 만들어
+    /// 원래 페이지와 이어지게(window.opener) 한다. 페이지가 창을 닫으면(window.close) 팝업 창도 닫힌다.
+    /// </summary>
+    private void OpenPopupWindow(CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        var deferral = e.GetDeferral();
+        var f = e.WindowFeatures;
+        var win = new BrowserPopupWindow(_env!, Web.InPrivate, ActualThemeVariant)
+        {
+            Topmost = Topmost,
+            Width = f.HasSize && f.Width >= 200 ? Math.Min(f.Width, 1600) : 520,
+            Height = f.HasSize && f.Height >= 200 ? Math.Min(f.Height, 1200) : 640,
+        };
+        if (f.HasPosition) { win.WindowStartupLocation = WindowStartupLocation.Manual; win.Position = new PixelPoint((int)f.Left, (int)f.Top); }
+        else win.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        bool done = false;
+        void Finish(CoreWebView2? core)
+        {
+            if (done) return;
+            done = true;
+            try { if (core != null) e.NewWindow = core; else e.Handled = true; }
+            catch (Exception ex) { Program.Log("[browser] popup " + ex.Message); e.Handled = true; }
+            deferral.Complete();
+        }
+        win.Ready += core => Finish(core);
+        win.Closed += (_, _) => Finish(null);   // 준비 전에 닫았으면 팝업을 버린다
+        win.Show(this);
+        System.Diagnostics.Trace.WriteLine($"[browser] popup allowed from {PopupAllowList.SiteOfUrl(_core?.Source)}");
     }
 
     private void OnPermissionRequested(object? sender, CoreWebView2PermissionRequestedEventArgs e)
@@ -448,6 +533,53 @@ public partial class BrowserWindow : Window
         finally { UpdateShieldUi(); }
     }
 
+    /// <summary>
+    /// 열려 있는 웹 엔진으로 보통 프로필의 기록(쿠키 · 방문 기록 · 캐시 · 사이트 저장 정보 · 자동 완성)을 지운다.
+    /// 시크릿 모드이거나 웹 화면이 아직 없으면 false (그때는 폴더를 지운다).
+    /// </summary>
+    public async Task<bool> ClearBrowsingDataAsync()
+    {
+        if (_core == null || Web.InPrivate) return false;
+        try
+        {
+            var t = _core.Profile.ClearBrowsingDataAsync();
+            return await Task.WhenAny(t, Task.Delay(5000)) == t;
+        }
+        catch (Exception ex) { Program.Log("[browser] clear " + ex.Message); return false; }
+    }
+
+    // ---------- 시크릿 모드 ----------
+
+    /// <summary>시크릿 모드를 켜거나 끈다. 웹 화면을 새 프로필로 다시 만들고, 보던 페이지를 그대로 연다.</summary>
+    private void TogglePrivate()
+    {
+        bool on = !Web.InPrivate;
+        _s.BrowserPrivate = on;
+        _save();
+        if (_core != null)
+        {
+            var src = _core.Source;
+            _pendingUrl = BrowserAddress.IsWebUrl(src) && !IsVideoUrl(src) ? src : "about:blank";
+            _core = null;               // 새 웹 화면이 준비되면 OnWebReady 가 다시 채운다
+            _basicFilterOn = false;     // 차단 필터도 새 화면에 다시 건다
+            SetLoading(false);
+        }
+        Web.SetInPrivate(on);
+        UpdatePrivateUi();
+        ShowInfo("detective", on
+            ? "시크릿 모드 켜짐 — 여기서 본 방문 기록 · 쿠키 · 로그인은 끄거나 창을 닫으면 남지 않습니다."
+            : "시크릿 모드 꺼짐 — 보통 모드로 돌아왔습니다.", seconds: 5);
+    }
+
+    private void UpdatePrivateUi()
+    {
+        bool on = Web.InPrivate;
+        PrivateIcon.Kind = on ? "detective-fill" : "detective";
+        PrivateIcon.Foreground = on && this.TryFindResource("AccentBrush", ActualThemeVariant, out var acc) && acc is IBrush ab ? ab : Brushes.Gray;
+        ToolTip.SetTip(PrivateButton, on ? "시크릿 모드 켜짐 (누르면 끔)" : "시크릿 모드 켜기 (방문 기록 · 쿠키를 남기지 않음)");
+        AddressBox.Watermark = on ? "시크릿 모드 — 주소를 입력하거나 검색하세요 (Ctrl+L)" : "주소를 입력하거나 검색하세요 (Ctrl+L)";
+    }
+
     private void UpdateShieldUi()
     {
         bool on = _s.BrowserShield;
@@ -460,6 +592,12 @@ public partial class BrowserWindow : Window
         ToolTip.SetTip(ShieldButton, status);
         ShieldInfoItem.Header = status;
         ShieldToggleItem.Header = on ? "팝업 · 추적 차단 끄기" : "팝업 · 추적 차단 켜기";
+        var site = PopupAllowList.SiteOfUrl(_core?.Source);
+        bool allowed = PopupAllowList.IsAllowed(_s.BrowserPopupSites, _core?.Source);
+        PopupSiteItem.IsVisible = on && site != null;
+        PopupSiteItem.Header = allowed ? $"{site} 팝업 허용 풀기" : $"{site} 팝업 허용";
+        PopupClearItem.IsVisible = on && _s.BrowserPopupSites.Count > 0;
+        PopupClearItem.Header = $"팝업 허용한 사이트 모두 지우기 ({_s.BrowserPopupSites.Count}곳)";
         UBlockInstallItem.IsVisible = !UBlockLite.IsInstalled || _s.BrowserUBlockChoice != 1;
         UBlockUpdateItem.IsVisible = UBlockLite.IsInstalled && _s.BrowserUBlockChoice == 1;
     }
@@ -472,7 +610,7 @@ public partial class BrowserWindow : Window
     public void AddUrls(IEnumerable<string> urls) => AddUrls(urls.Select(u => new UrlEntry(u, "")));
 
     /// <summary>주소(와 제목)들을 리스트 끝에 넣는다 (이미 있는 주소는 건너뜀, 비어 있던 제목은 채움).</summary>
-    public void AddUrls(IEnumerable<UrlEntry> entries, int goneSkipped = 0, int dupAlready = 0)
+    public void AddUrls(IEnumerable<UrlEntry> entries, int goneSkipped = 0, int dupAlready = 0, int videosSkipped = 0)
     {
         int dup = dupAlready;
         var known = new HashSet<string>(_items.Select(i => i.Url.TrimEnd('/')), StringComparer.Ordinal);
@@ -502,11 +640,12 @@ public partial class BrowserWindow : Window
             FetchMissingTitles();
         }
         var skipped = new List<string>();
-        if (goneSkipped > 0) skipped.Add($"없어진 사이트 {goneSkipped}개");
+        if (goneSkipped > 0) skipped.Add($"없는 웹페이지 {goneSkipped}개");
         if (dup > 0) skipped.Add($"이미 있는 {dup}개");
+        if (videosSkipped > 0) skipped.Add($"동영상 링크 {videosSkipped}개");
         var tail = skipped.Count > 0 ? $" ({string.Join(", ", skipped)}는 넣지 않음)" : "";
-        if (added > 0) ShowInfo("link", $"URL 리스트에 {added}개 추가" + tail, seconds: goneSkipped > 0 ? 8 : 3);
-        else if (goneSkipped > 0) ShowInfo("x", $"추가할 URL 이 없습니다{tail}.", seconds: 6);
+        if (added > 0) ShowInfo("link", $"URL 리스트에 {added}개 추가" + tail, seconds: goneSkipped > 0 || videosSkipped > 0 ? 8 : 3);
+        else if (goneSkipped > 0 || videosSkipped > 0) ShowInfo("x", $"추가할 URL 이 없습니다{tail}.", seconds: 6);
         else if (dup > 0) ShowInfo("link", "이미 URL 리스트에 있습니다.", seconds: 3);
     }
 
@@ -556,9 +695,13 @@ public partial class BrowserWindow : Window
 
     private async Task AddFromFilesAsync(IReadOnlyList<string> paths, string what)
     {
-        var found = await Task.Run(() => UrlListFile.Load(paths));
-        if (found.Count == 0) ShowInfo("x", $"{what}에서 URL 을 찾지 못했습니다.", seconds: 4);
-        else await AddCheckedAsync(found);
+        // URL 리스트는 웹페이지용: 파일 속 동영상 링크(유튜브 등)는 넣지 않는다 (동영상은 플레이어의 플레이리스트로)
+        int videos = 0;
+        var found = await Task.Run(() => UrlListFile.Load(paths, 1000, webPagesOnly: true, out videos));
+        System.Diagnostics.Trace.WriteLine($"[browser] file urls web={found.Count} videos={videos}");
+        if (found.Count == 0)
+            ShowInfo("x", videos > 0 ? $"{what}에 웹페이지 URL 이 없습니다 (동영상 링크 {videos}개는 넣지 않음)." : $"{what}에서 URL 을 찾지 못했습니다.", seconds: videos > 0 ? 6 : 4);
+        else await AddCheckedAsync(found, videos);
     }
 
 
@@ -566,19 +709,19 @@ public partial class BrowserWindow : Window
     /// 주소마다 페이지를 한 번 열어 보고, 없어진 페이지(404 · 410)는 빼고 넣는다.
     /// 확인하면서 받은 제목도 함께 채운다. 연결이 안 되는 것(오프라인 · 시간 초과)은 없어졌다고 단정할 수 없어 그대로 넣는다.
     /// </summary>
-    private async Task AddCheckedAsync(IReadOnlyList<UrlEntry> entries)
+    private async Task AddCheckedAsync(IReadOnlyList<UrlEntry> entries, int videosSkipped = 0)
     {
         // 이미 리스트에 있는 주소는 확인할 필요 없이 AddUrls 가 건너뛴다
         var known = new HashSet<string>(_items.Select(i => i.Url.TrimEnd('/')), StringComparer.Ordinal);
         var todo = entries.Where(e => !known.Contains(e.Url.TrimEnd('/'))).GroupBy(e => e.Url).Select(g => g.First()).ToList();
         int dupCount = entries.Count - todo.Count;
-        if (todo.Count == 0) { AddUrls(entries); return; }
+        if (todo.Count == 0) { AddUrls(entries, videosSkipped: videosSkipped); return; }
 
         var results = new PageTitle.Info[todo.Count];
         int done = 0;
         bool finished = false;
         var gate = new SemaphoreSlim(6);
-        void Progress() { if (!finished) ShowInfo("link", $"URL {todo.Count}개 확인 중… {done}/{todo.Count} (없어진 사이트는 빼고 넣습니다)", seconds: 120); }
+        void Progress() { if (!finished) ShowInfo("link", $"URL {todo.Count}개 확인 중… {done}/{todo.Count} (없는 웹페이지는 빼고 넣습니다)", seconds: 120); }
         Progress();
         var tasks = todo.Select(async (e, i) =>
         {
@@ -596,14 +739,16 @@ public partial class BrowserWindow : Window
 
         var alive = new List<UrlEntry>();
         int gone = 0;
+        // 도메인이 없다는 오류는 인터넷이 끊겨도 난다 → 다른 주소 하나라도 응답했을 때(연결돼 있을 때)만 '없는 사이트'로 뺀다
+        bool online = results.Any(r => r.Responded);
         for (int i = 0; i < todo.Count; i++)
         {
-            if (results[i].IsGone) { gone++; continue; }
+            if (results[i].IsGone || (online && results[i].IsNoHost)) { gone++; continue; }
             var t = string.IsNullOrWhiteSpace(todo[i].Title) ? results[i].Title ?? "" : todo[i].Title;
             alive.Add(new UrlEntry(todo[i].Url, t));
             _titleTried.Add(todo[i].Url);   // 방금 확인했으니 제목을 다시 받으러 가지 않는다
         }
-        AddUrls(alive, gone, dupCount);
+        AddUrls(alive, gone, dupCount, videosSkipped);
     }
 
     private async Task SaveListToFileAsync()
@@ -757,12 +902,15 @@ public partial class BrowserWindow : Window
     // 알림 줄
     // ======================================================================
 
-    private void ShowInfo(string icon, string text, (string Label, Action Run)? a1 = null, (string Label, Action Run)? a2 = null, int seconds = 5)
+    private void ShowInfo(string icon, string text, (string Label, Action Run)? a1 = null, (string Label, Action Run)? a2 = null,
+        int seconds = 5, (string Label, Action Run)? a3 = null)
     {
         InfoIcon.Kind = icon;
         InfoText.Text = text;
+        ToolTip.SetTip(InfoText, text);   // 좁은 창에서 글이 잘려도 마우스를 올리면 다 보이게
         SetAction(InfoAction1, a1);
         SetAction(InfoAction2, a2);
+        SetAction(InfoAction3, a3);
         InfoBar.Tag = true;
         InfoBar.IsVisible = WindowState != WindowState.FullScreen;
         _infoTimer?.Stop();

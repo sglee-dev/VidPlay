@@ -265,6 +265,76 @@ public class UrlListFileTests : IDisposable
     };
 
     [Theory]
+    [InlineData("404 Not Found", true)]
+    [InlineData("Page Not Found | Example", true)]
+    [InlineData("Error 404 - 없는 문서", true)]
+    [InlineData("페이지를 찾을 수 없습니다", true)]
+    [InlineData("요청하신 페이지를 찾을 수 없습니다 : 네이버", true)]
+    [InlineData("Not Found", true)]
+    [InlineData("존재하지 않는 페이지입니다", true)]
+    [InlineData("위키백과, 우리 모두의 백과사전", false)]
+    [InlineData("Not Found (2024 film) - Wikipedia", false)]
+    [InlineData("How I fixed a 404 page", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void LooksNotFound_Titles(string? title, bool expected) => Assert.Equal(expected, PageTitle.LooksNotFound(title));
+
+    [Fact]
+    public void Info_GoneAndNoHost()
+    {
+        Assert.True(new PageTitle.Info(null, 404).IsGone);
+        Assert.True(new PageTitle.Info(null, 410).IsGone);
+        Assert.True(new PageTitle.Info("404 Not Found", 200).IsGone);
+        Assert.False(new PageTitle.Info("404 Not Found", 500).IsGone);   // 서버 오류는 잠시일 수 있다
+        Assert.False(new PageTitle.Info("홈", 200).IsGone);
+        Assert.False(new PageTitle.Info(null, 0).IsGone);                // 연결 실패는 단정하지 않는다
+        Assert.True(new PageTitle.Info(null, PageTitle.NoHost).IsNoHost);
+        Assert.False(new PageTitle.Info(null, PageTitle.NoHost).Responded);
+        Assert.True(new PageTitle.Info(null, 403).Responded);
+    }
+
+    [Fact]
+    public async Task FetchInfo_UnknownDomain_IsNoHost()
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        var info = await PageTitle.FetchInfoAsync(http, "https://this-domain-does-not-exist-vidplay-test.invalid/");
+        Assert.True(info.IsNoHost);
+    }
+
+    [Fact]
+    public void Load_WebPagesOnly_SkipsVideoLinks()
+    {
+        var p = Path.Combine(_dir, "mixed.txt");
+        File.WriteAllText(p, string.Join("\n",
+            "https://www.youtube.com/watch?v=Xk3vPq9Lm2Z",
+            "https://youtu.be/Xk3vPq9Lm2Z",
+            "https://www.youtube.com/shorts/abcdefghijk",
+            "https://ko.wikipedia.org/wiki/Main",
+            "https://vimeo.com/123456",
+            "https://example.com/movie.mp4",
+            "https://www.youtube.com/@channel/videos",
+            "https://news.example.org/a?b=1"));
+        var web = UrlListFile.Load(new[] { p }, 1000, webPagesOnly: true, out int videos);
+        Assert.Equal(new[] { "https://ko.wikipedia.org/wiki/Main", "https://www.youtube.com/@channel/videos", "https://news.example.org/a?b=1" },
+            web.Select(e => e.Url));
+        Assert.Equal(5, videos);
+        // 기본(플레이리스트 등)은 그대로 모두
+        Assert.Equal(8, UrlListFile.Load(new[] { p }).Count);
+    }
+
+    [Fact]
+    public void Load_WebPagesOnly_ReachesWebPagesBehindManyVideos()
+    {
+        var p = Path.Combine(_dir, "manyvideos.txt");
+        var lines = Enumerable.Range(0, 1500).Select(i => $"https://www.youtube.com/watch?v=v{i:D9}x").ToList();
+        lines.Add("https://example.com/last-page");
+        File.WriteAllText(p, string.Join("\n", lines));
+        var web = UrlListFile.Load(new[] { p }, 1000, webPagesOnly: true, out int videos);
+        Assert.Equal("https://example.com/last-page", Assert.Single(web).Url);
+        Assert.Equal(1500, videos);
+    }
+
+    [Theory]
     [InlineData("list.txt")]
     [InlineData("list.html")]
     [InlineData("list.csv")]
@@ -527,4 +597,66 @@ public class OnlineLinkTests
     [InlineData("https://news.naver.com/article/1", false)]
     [InlineData(@"C:\videos\a.mp4", false)]
     public void IsOnlineUrl(string path, bool expected) => Assert.Equal(expected, VideoSites.IsOnlineUrl(path));
+}
+
+public class BrowserDataTests
+{
+    [Fact]
+    public void SizeOf_And_TryClear_RemoveWholeFolder()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "vidplay-bd-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(dir, "EBWebView", "Default", "Network"));
+        File.WriteAllBytes(Path.Combine(dir, "EBWebView", "Default", "History"), new byte[1000]);
+        File.WriteAllBytes(Path.Combine(dir, "EBWebView", "Default", "Network", "Cookies"), new byte[24]);
+        Assert.Equal(1024, BrowserData.SizeOf(dir));
+        Assert.True(BrowserData.TryClear(dir));
+        Assert.False(Directory.Exists(dir));
+        Assert.Equal(0, BrowserData.SizeOf(dir));
+        Assert.True(BrowserData.TryClear(dir));   // 없으면 성공
+    }
+
+    [Fact]
+    public void TryClear_LockedFile_FailsWithinWait()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "vidplay-bd-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var f = Path.Combine(dir, "Cookies");
+        using (var held = new FileStream(f, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+            Assert.False(BrowserData.TryClear(dir, TimeSpan.FromMilliseconds(300)));
+        Assert.True(BrowserData.TryClear(dir, TimeSpan.FromSeconds(1)));
+    }
+
+    [Theory]
+    [InlineData(0, "0B")]
+    [InlineData(2048, "2KB")]
+    [InlineData(137L * 1024 * 1024, "137MB")]
+    [InlineData(3L * 1024 * 1024 * 1024 / 2, "1.5GB")]
+    public void FormatSize(long bytes, string expected) => Assert.Equal(expected, BrowserData.FormatSize(bytes));
+}
+
+public class PopupAllowListTests
+{
+    [Theory]
+    [InlineData("https://news.naver.com/article/1", "naver.com")]
+    [InlineData("https://www.bbc.co.uk/news", "bbc.co.uk")]
+    [InlineData("https://Example.COM/", "example.com")]
+    [InlineData("about:blank", null)]
+    [InlineData(null, null)]
+    public void SiteOfUrl(string? url, string? expected) => Assert.Equal(expected, PopupAllowList.SiteOfUrl(url));
+
+    [Fact]
+    public void Allow_Disallow_BySite()
+    {
+        var sites = new List<string>();
+        Assert.Equal("naver.com", PopupAllowList.Allow(sites, "https://news.naver.com/a"));
+        Assert.Equal("naver.com", PopupAllowList.Allow(sites, "https://m.naver.com/"));   // 같은 사이트는 한 번만
+        Assert.Single(sites);
+        Assert.True(PopupAllowList.IsAllowed(sites, "https://blog.naver.com/x"));
+        Assert.False(PopupAllowList.IsAllowed(sites, "https://daum.net/"));
+        Assert.False(PopupAllowList.IsAllowed(sites, "about:blank"));
+        Assert.Null(PopupAllowList.Allow(sites, "about:blank"));
+        Assert.True(PopupAllowList.Disallow(sites, "https://www.naver.com/"));
+        Assert.Empty(sites);
+        Assert.False(PopupAllowList.Disallow(sites, "https://www.naver.com/"));
+    }
 }

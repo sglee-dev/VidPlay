@@ -110,6 +110,15 @@
               <!-- 외부 자막 (직접 그림: 색·크기·위치를 바로 바꿀 수 있다) -->
               <local:OutlinedText x:Name="SubText" VerticalAlignment="Bottom" HorizontalAlignment="Stretch"/>
 
+              <!-- 소리만 있는 파일: 검은 화면 대신 음표 아이콘 -->
+              <StackPanel x:Name="AudioOnlyPanel" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                          Spacing="14" IsHitTestVisible="False">
+                <Border Width="112" Height="112" CornerRadius="56" Background="#26FFFFFF" HorizontalAlignment="Center">
+                  <local:PhIcon Width="56" Height="56" Kind="music-notes" Foreground="White" Opacity="0.9"/>
+                </Border>
+                <TextBlock Classes="ov" Text="소리만 있는 파일" FontSize="16" HorizontalAlignment="Center" Opacity="0.85"/>
+              </StackPanel>
+
               <!-- 길게 눌러 2배속 -->
               <Border x:Name="HoldPill" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,22,0,0"
                       Background="#B3000000" CornerRadius="16" Padding="16,6" IsHitTestVisible="False">
@@ -170,7 +179,8 @@
                     <GradientStop Color="#B0000000" Offset="0"/><GradientStop Color="#00000000" Offset="1"/>
                   </LinearGradientBrush>
                 </Border.Background>
-                <TextBlock x:Name="OverlayTitle" Classes="ov" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                <!-- 크기 맞춤(FitTitles) 전에도 크게 그려지지 않게 처음부터 작은 글자 · 2줄 -->
+                <TextBlock x:Name="OverlayTitle" Classes="ov" FontSize="13" MaxLines="2" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
               </Border>
 
               <!-- 오른쪽 위 (전체 화면에서만): 화면 캡처 -->
@@ -494,8 +504,14 @@
               <StackPanel Spacing="10">
                 <TextBlock Classes="h2" Text="종료"/>
                 <CheckBox x:Name="KeepPlaylistCheck" Content="종료 시 플레이리스트 저장 (다음 실행 때 그대로 보여 줌)"/>
-                <CheckBox x:Name="KeepUrlListCheck" Content="종료 시 URL 리스트 저장 (미니 브라우저, 다음 실행 때 그대로 보여 줌)"/>
+                <CheckBox x:Name="KeepUrlListCheck" Content="종료 시 URL 리스트 저장 (미니 브라우저: 리스트와 마지막 주소를 다음에 그대로 엶, 끄면 빈 페이지로 시작)"/>
                 <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="체크하지 않으면 프로그램을 끌 때 리스트를 비웁니다. 두 리스트는 따로 정할 수 있습니다."/>
+                <CheckBox x:Name="BrowserClearCheck" Content="종료 시 미니 브라우저 기록 지우기 (쿠키 · 방문 기록 · 캐시 · 사이트 저장 정보)"/>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock x:Name="BrowserDataText" Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                             Text="켜면 프로그램을 끌 때마다 지워 사이트 로그인도 풀립니다. 끄면 다음에도 로그인 상태가 이어집니다."/>
+                  <Button x:Name="BrowserClearNowButton" Grid.Column="1" Classes="ghost" Content="지금 지우기" Margin="8,0,0,0"/>
+                </Grid>
               </StackPanel>
             </Border>
 

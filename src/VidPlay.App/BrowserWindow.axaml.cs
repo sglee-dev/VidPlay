@@ -60,6 +60,7 @@ public partial class BrowserWindow : Window
         foreach (var u in _s.BrowserUrls.Where(u => BrowserAddress.IsWebUrl(u.Url)))
             _items.Add(new BrowserUrlItem(u.Url, u.Title));
         UrlList.ItemsSource = _items;
+        _urlReorder = new ListReorder<BrowserUrlItem>(UrlList, _items, (_, _) => SaveList());   // 끌어서 순서 바꾸기
         _items.CollectionChanged += (_, _) => UpdateListHeader();
         UpdateListHeader();
         FetchMissingTitles();
@@ -797,8 +798,11 @@ public partial class BrowserWindow : Window
         else await AddCheckedAsync(web, videos);
     }
 
+    private ListReorder<BrowserUrlItem>? _urlReorder;
+
     private void OnUrlTapped(object? sender, TappedEventArgs e)
     {
+        if (_urlReorder?.JustDropped == true) return;   // 끌어서 옮긴 손 떼기는 '누르기(이동)'가 아니다
         if ((e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) != null) return;   // x 버튼
         if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is BrowserUrlItem it)
             _core?.Navigate(it.Url);

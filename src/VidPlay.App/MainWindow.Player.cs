@@ -108,6 +108,7 @@ public partial class MainWindow
         UpdateVolumeIcon();
 
         QueueList.ItemsSource = _queue;
+        _queueReorder = new ListReorder<PlayItem>(QueueList, _queue, OnQueueMoved);   // 끌어서 순서 바꾸기
         _queue.CollectionChanged += (_, _) => UpdateQueueHeader();
         UpdateQueueHeader();
         UpdateRepeatShuffleIcons();
@@ -499,8 +500,19 @@ public partial class MainWindow
     }
 
     /// <summary>플레이리스트의 줄을 한 번 누르면 그 영상을 재생한다 (x 버튼은 제외, 지금 재생 중인 줄은 처음부터 다시 틀지 않음).</summary>
+    private ListReorder<PlayItem>? _queueReorder;
+
+    /// <summary>플레이리스트 줄을 끌어 옮긴 뒤: 지금 재생 중인 줄 번호(_index)가 같은 영상을 가리키게 고친다.</summary>
+    private void OnQueueMoved(int from, int to)
+    {
+        if (_index == from) _index = to;
+        else if (from < _index && to >= _index) _index--;
+        else if (from > _index && to <= _index) _index++;
+    }
+
     private void OnQueueTapped(object? sender, TappedEventArgs e)
     {
+        if (_queueReorder?.JustDropped == true) return;   // 끌어서 옮긴 손 떼기는 '누르기(재생)'가 아니다
         var v = e.Source as Visual;
         if (v?.FindAncestorOfType<Button>(includeSelf: true) != null) return;
         if (v?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is not PlayItem item) return;

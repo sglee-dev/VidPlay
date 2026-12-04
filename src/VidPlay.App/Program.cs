@@ -18,6 +18,12 @@ internal static class Program
             RunBrowserDataCleaner(parentPid);
             return;
         }
+        // 설치 프로그램이 파일을 깐 직후 화면 없이 실행한다 (installer\VidPlay.iss [Run]).
+        if (args.Length == 1 && args[0] == WarmupArg)
+        {
+            Warmup();
+            return;
+        }
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log(e.ExceptionObject?.ToString());
         TaskScheduler.UnobservedTaskException += (_, e) => { Log(e.Exception.ToString()); e.SetObserved(); };
 #if DEBUG
@@ -42,6 +48,32 @@ internal static class Program
     }
 
     public const string ClearBrowserDataArg = "--clear-browser-data";
+    public const string WarmupArg = "--warmup";
+
+    /// <summary>
+    /// 새로 깐 뒤 첫 실행은 윈도우가 새 DLL · 코덱 플러그인(수백 개)을 처음 열 때마다 검사해서 창이 뜨기까지 10초 넘게 걸린다
+    /// (그다음부터는 0.7초). 그동안 화면에 아무 창도 없어 업데이트가 멈춘 것처럼 보였다 → 설치 프로그램이 진행 창을
+    /// 띄워 둔 채로 이 모드를 먼저 실행해, 파일을 한 번씩 읽고 libvlc 플러그인을 미리 불러 둔다. 실패해도 조용히 끝낸다.
+    /// </summary>
+    private static void Warmup()
+    {
+        try
+        {
+            var dir = AppContext.BaseDirectory;
+            var files = Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
+                .Where(f => f.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = 4 }, () => new byte[1 << 20], (f, _, b) =>
+            {
+                try { using var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 16); while (fs.Read(b, 0, b.Length) > 0) { } }
+                catch { /* 읽지 못한 파일은 건너뜀 */ }
+                return b;
+            }, _ => { });
+            LibVLCSharp.Shared.Core.Initialize();
+            using var lib = new LibVLCSharp.Shared.LibVLC("--quiet");   // 플러그인 목록을 한 번 훑는다
+        }
+        catch (Exception ex) { Log("[warmup] " + ex.Message); }
+    }
 
     /// <summary>
     /// 웹 엔진(WebView2)은 앱 프로세스가 끝나야 기록 파일을 놓는다 → 앱 안에서는 지울 수 없어

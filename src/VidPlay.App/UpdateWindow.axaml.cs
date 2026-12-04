@@ -70,14 +70,22 @@ public partial class UpdateWindow : Window
             var progress = new Progress<double>(p =>
             {
                 Progress.Value = p * 100;
-                StatusText.Text = $"다운로드 중… {p:P0}";
+                StatusText.Text = p >= 1 ? "1/3 받기 끝 · 받은 파일이 맞는지 확인하는 중…" : $"1/3 새 버전 받는 중… {p:P0}";
             });
             await UpdateChecker.DownloadAsync(_http, _release, dest, progress, _cts.Token);
 
-            StatusText.Text = "설치 프로그램을 실행합니다. 프로그램이 종료된 뒤 업데이트되고 다시 시작됩니다…";
+            // 2/3: 설치 프로그램을 띄우고, 그 진행 창이 화면에 뜰 때까지 이 창을 남겨 둔다.
+            // (예전엔 0.8초 뒤 바로 꺼서 설치 창이 뜨기 전 1~2초 동안 아무 창도 없었다)
+            StatusText.Text = "2/3 설치 프로그램을 여는 중… 잠시 뒤 이 창이 닫히고 '업데이트 중' 창에서 진행 상황이 보입니다.";
+            Progress.IsIndeterminate = true;
             LaterButton.IsEnabled = false;
-            Process.Start(new ProcessStartInfo(dest, "/SILENT /SUPPRESSMSGBOXES /RELAUNCH=1") { UseShellExecute = true });
-            await Task.Delay(800);
+            using (var setup = Process.Start(new ProcessStartInfo(dest, "/SILENT /SUPPRESSMSGBOXES /RELAUNCH=1") { UseShellExecute = true }))
+            {
+                var waitUntil = DateTime.UtcNow.AddSeconds(15);
+                while (DateTime.UtcNow < waitUntil && !InstallerWindowShown(setup)) await Task.Delay(200);
+            }
+            StatusText.Text = "3/3 설치하는 동안 프로그램을 닫습니다. 끝나면 자동으로 다시 시작합니다…";
+            await Task.Delay(300);
             (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();
         }
         catch (OperationCanceledException)
@@ -92,9 +100,36 @@ public partial class UpdateWindow : Window
         }
     }
 
+    /// <summary>
+    /// 설치 프로그램(Inno Setup)의 창이 화면에 떴는지. 설치 파일(VidPlay-Setup-*.exe)은 임시 폴더에
+    /// VidPlay-Setup-*.tmp 를 풀어 그 프로세스가 창을 띄운다. 설치 파일이 먼저 끝나 버렸으면(오류 등) 더 기다리지 않는다.
+    /// </summary>
+    private static bool InstallerWindowShown(Process? setup)
+    {
+        try
+        {
+            if (setup == null || setup.HasExited) return true;
+            var stem = System.IO.Path.GetFileNameWithoutExtension(setup.MainModule?.FileName ?? "");
+            foreach (var p in Process.GetProcesses())
+            {
+                using (p)
+                {
+                    if (p.Id != setup.Id && !p.ProcessName.Equals(stem + ".tmp", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (p.MainWindowHandle != IntPtr.Zero && IsWindowVisible(p.MainWindowHandle)) return true;
+                }
+            }
+        }
+        catch { return true; }   // 확인할 수 없으면 기다리지 않는다
+        return false;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
     private void ResetButtons()
     {
         _busy = false;
+        Progress.IsIndeterminate = false;
         Progress.IsVisible = false;
         InstallButton.IsEnabled = true;
         InstallButton.Content = "다시 시도";

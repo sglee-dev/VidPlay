@@ -32,12 +32,29 @@ ChangesAssociations=yes
 ; 업데이트 설치 중 실행 중인 VidPlay 를 닫는다
 CloseApplications=yes
 
+; 설치 · 업데이트 창은 한국어. (윈도우 표시 언어가 영어면 영어)
+ShowLanguageDialog=no
+LanguageDetectionMethod=uilanguage
+; 업데이트 때 예전 설치(영어로 깔린 0.1.7 이하)의 언어를 그대로 쓰지 않게
+UsePreviousLanguage=no
+
 [Languages]
+Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+korean.AssocTask=동영상 · 음악 파일의 '연결 프로그램' 목록에 VidPlay 추가
+english.AssocTask=Add VidPlay to 'Open with' for video/audio files
+korean.FileTypes=파일 형식:
+english.FileTypes=File types:
+korean.Warmup=새 버전을 처음 시작할 준비를 하는 중입니다 (코덱 확인)…
+english.Warmup=Preparing the new version for its first start (checking codecs)...
+korean.UpdateCaption=VidPlay 업데이트 중 — 끝나면 자동으로 다시 시작합니다
+english.UpdateCaption=Updating VidPlay — it will restart automatically
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "assoc"; Description: "Add VidPlay to 'Open with' for video/audio files"; GroupDescription: "File types:"
+Name: "assoc"; Description: "{cm:AssocTask}"; GroupDescription: "{cm:FileTypes}"
 
 [Files]
 ; 앱 + libvlc(코덱 플러그인 포함) 전체
@@ -85,6 +102,9 @@ Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExe}\shell\open\command
 #emit Ext(".wav")
 
 [Run]
+; 새로 깐 파일을 미리 한 번 읽어 둔다 (진행 창에 안내를 띄운 채로). 없으면 첫 실행 창이 10초 넘게 안 떠
+; 업데이트가 멈춘 것처럼 보였다. Program.Warmup 참고.
+Filename: "{app}\{#MyAppExe}"; Parameters: "--warmup"; StatusMsg: "{cm:Warmup}"; Flags: runhidden waituntilterminated
 Filename: "{app}\{#MyAppExe}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 ; 앱의 '업데이트' 기능이 /SILENT /RELAUNCH=1 로 실행했을 때: 설치 후 자동으로 다시 시작한다.
 Filename: "{app}\{#MyAppExe}"; Flags: nowait runasoriginaluser; Check: RelaunchRequested
@@ -93,4 +113,11 @@ Filename: "{app}\{#MyAppExe}"; Flags: nowait runasoriginaluser; Check: RelaunchR
 function RelaunchRequested: Boolean;
 begin
   Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
+// 앱의 '지금 업데이트' 로 실행됐을 때: 진행 창 제목을 '업데이트 중' 으로 (그냥 'Setup' 이면 무슨 창인지 몰랐다)
+procedure InitializeWizard;
+begin
+  if RelaunchRequested then
+    WizardForm.Caption := CustomMessage('UpdateCaption');
 end;

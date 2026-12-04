@@ -61,7 +61,7 @@
 
 1. [Releases](https://github.com/sglee-dev/VidPlay/releases/latest) 에서 `VidPlay-Setup-<버전>.exe` 를 받습니다.
 2. 실행해서 설치합니다. 관리자 권한은 필요 없습니다. (사용자 폴더에 설치)
-3. 설치 중 **"Add VidPlay to 'Open with'"** 를 체크하면 탐색기의 **연결 프로그램** 목록에 VidPlay 가 추가됩니다.
+3. 설치 중 **"동영상 · 음악 파일의 '연결 프로그램' 목록에 VidPlay 추가"** 를 체크하면 탐색기의 **연결 프로그램** 목록에 VidPlay 가 추가됩니다.
    기본 프로그램을 강제로 바꾸지는 않습니다.
 
 > [!NOTE]

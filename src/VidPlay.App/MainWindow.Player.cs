@@ -415,6 +415,8 @@ public partial class MainWindow
         _ytRetried = false;
         ApplyAudioState();   // 소리 장치가 새로 만들어지면 볼륨 · 음소거를 잊으므로 재생 시작마다 다시 적용
         _skipSegs = Array.Empty<SkipSegment>();
+        ClearSeekThumbs();      // 앞 영상의 장면 미리보기 그림은 놓아 준다
+        _scrubbing = false;
         if (_settings.AutoLoadSubtitles && !item.IsOnline)
             foreach (var s in SubtitleParser.FindSidecars(item.Path)) LoadExternalSubtitle(s, select: _extSub == null, quiet: true);
 
@@ -958,25 +960,52 @@ public partial class MainWindow
         ShowToast(deltaMs < 0 ? "rewind-fill" : "fast-forward-fill", $"{Math.Abs(deltaMs) / 1000}초", small: true);
     }
 
+    // ---------- 진행 막대 끌기 ----------
+    private bool _scrubbing;          // 내 PC 파일을 끄는 중 (화면이 따라오고 소리는 잠깐 끔)
+    private DateTime _lastScrubSeek;
+
     private void OnSeekUser(double v, bool final)
     {
         long len = _mp.Length;
         if (len <= 0) return;
         long ms = (long)(v * len);
         TimeText.Text = $"{MediaFormats.FormatTime(ms)} / {MediaFormats.FormatTime(len)}";
-        if (final) SeekTo(ms);
+        if (final)
+        {
+            SeekTo(ms);   // 놓은 자리로 정확히
+            if (_scrubbing) { _scrubbing = false; ApplyAudioState(); }
+        }
+        else if (CurrentItem is { IsOnline: false } && _hasMedia && !_ended)
+        {
+            // 내 PC 파일: 끄는 동안 화면이 그 자리를 바로 보여 준다 (0.15초에 한 번까지 — 가볍게).
+            // 유튜브 등 온라인 영상은 자리를 옮길 때마다 인터넷에서 새로 받아야 해 버벅이므로 미리보기 그림으로 대신한다(OnSeekHover).
+            if (!_scrubbing) { _scrubbing = true; ApplyAudioState(); }   // 끄는 동안 소리 끔
+            var now = DateTime.UtcNow;
+            if ((now - _lastScrubSeek).TotalMilliseconds >= 150)
+            {
+                _lastScrubSeek = now;
+                _mp.Time = ms;
+                _lastVlcTime = -1;
+            }
+        }
         Activity();
     }
 
+    private double? _hoverFrac;
+    private double _hoverX;
+
     private void OnSeekHover(double? frac, double x)
     {
+        _hoverFrac = frac; _hoverX = x;
         long len = _mp.Length;
         if (frac == null || len <= 0) { SeekTip.IsVisible = false; return; }
         long ms = (long)(frac.Value * len);
         var ch = ChapterAt(ms);
         SeekTipText.Text = ch.Length > 0 ? $"{MediaFormats.FormatTime(ms)}  ·  {ch}" : MediaFormats.FormatTime(ms);
+        bool thumb = ShowSeekThumb(ms);
+        Canvas.SetTop(SeekTip, thumb ? -34 - 108 - 4 : -34);
         SeekTip.IsVisible = true;
-        double w = SeekTip.Bounds.Width > 0 ? SeekTip.Bounds.Width : 60;
+        double w = SeekTip.Bounds.Width > 0 ? SeekTip.Bounds.Width : thumb ? 212 : 60;
         Canvas.SetLeft(SeekTip, Math.Clamp(x - w / 2, 0, Math.Max(0, Seek.Bounds.Width - w)));
     }
 
@@ -1009,7 +1038,7 @@ public partial class MainWindow
         try
         {
             _mp.Volume = (int)Math.Round(_settings.Volume * _rateGain);   // _rateGain: 속도 바꿀 때 잠깐 줄임
-            _mp.Mute = _settings.Muted || _rewindMuting;
+            _mp.Mute = _settings.Muted || _rewindMuting || _scrubbing;   // _scrubbing: 진행 막대를 끄는 동안
 #if DEBUG
             if (_fadeTimer == null) Trace.WriteLine($"[audio] apply volume={_settings.Volume} mute={_settings.Muted || _rewindMuting}");
 #endif

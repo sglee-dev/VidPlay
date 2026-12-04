@@ -122,6 +122,8 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 
 ## 다음에 할 일 (추천 순서)
 
+**B. [2026-12-05 — 내일 시험할 것]** 진행 막대 끌기 미리보기(만들기만 함, 앱에서 아직 안 눌러 봄): ① 내 PC 파일 — 끄는 동안 화면이 따라오는지 · 소리 꺼짐/놓으면 다시 · 0.15초 간격이 버벅이지 않는지(가볍게), ② 유튜브 — 막대 위 그림(MainWindow.SeekPreview.cs, YtStoryboard.Locate)이 맞는 장면인지 · 그림 받는 동안 · 세로 영상 · 미리보기 없는 사이트. 시험 영상은 Big Buck Bunny(qz-KE-bpKQ). 싱크 · 끊김은 loopcap · vsync 로 확인.
+
 **A. [완료 2026-12-04 밤, DESKTOP-7RGI27M — 0.1.7-dev, 아직 릴리스 안 함]** 사용설명서를 코드와 대조하다 찾은 앱 쪽 문제 4가지를 고침 (CHANGELOG [Unreleased]):
    1. 협찬 구간 알림 라벨 '광고' → '협찬'(`SkipSegment.Label`, 기본값 '협찬 · 홍보').
    2. 미니 브라우저 URL 리스트: Ctrl+V · 링크 글자 끌어놓기도 파일 불러오기와 같은 규칙(사용자 결정) — 동영상 링크는 빼고 개수 안내(`AddTextUrlsAsync`).

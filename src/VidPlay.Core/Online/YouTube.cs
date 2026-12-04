@@ -140,6 +140,8 @@ public sealed record YtVideo(
     public string? HlsManifest { get; init; }
     /// <summary>스트림을 받을 때 보내야 하는 Referer (유튜브 말고 일부 사이트).</summary>
     public string? Referer { get; init; }
+    /// <summary>장면 미리보기 그림 (진행 막대 위 미리보기용). 없으면 null.</summary>
+    public YtStoryboard? Storyboard { get; init; }
 }
 
 /// <summary>실제로 재생할 영상 + (따로 오는) 소리.</summary>
@@ -156,12 +158,14 @@ public static class YtParser
 
         string? ua = null, hls = null, referer = null;
         var formats = new List<YtFormat>();
+        var boards = new List<YtStoryboard>();
         if (root.TryGetProperty("formats", out var fs) && fs.ValueKind == JsonValueKind.Array)
         {
             foreach (var f in fs.EnumerateArray())
             {
                 var url = Str(f, "url");
                 var proto = Str(f, "protocol") ?? "https";
+                if (proto is "mhtml" && ReadStoryboard(f) is { } sb) boards.Add(sb);   // 장면 미리보기 그림
                 if (url == null || proto is "mhtml") continue;   // 미리보기 그림(storyboard) 등은 뺀다
                 if (hls == null && proto.StartsWith("m3u8", StringComparison.Ordinal) && Str(f, "manifest_url") is { } mu) hls = mu;
                 formats.Add(new YtFormat(
@@ -188,7 +192,21 @@ public static class YtParser
         return new YtVideo(
             Str(root, "id") ?? "", Str(root, "title") ?? "YouTube", Num(root, "duration"),
             root.TryGetProperty("is_live", out var l) && l.ValueKind == JsonValueKind.True,
-            Str(root, "language"), Str(root, "uploader") ?? Str(root, "channel"), ua, formats, captions) { HlsManifest = hls, Referer = referer };
+            Str(root, "language"), Str(root, "uploader") ?? Str(root, "channel"), ua, formats, captions)
+        { HlsManifest = hls, Referer = referer, Storyboard = YtStoryboard.PickBest(boards) };
+    }
+
+    /// <summary>yt-dlp 의 storyboard 형식(sb0 …): 칸 크기 · 행 · 열 · fps · 그림 조각(주소, 길이).</summary>
+    private static YtStoryboard? ReadStoryboard(JsonElement f)
+    {
+        if (!f.TryGetProperty("fragments", out var frs) || frs.ValueKind != JsonValueKind.Array) return null;
+        var imgs = new List<YtStoryboardImage>();
+        foreach (var fr in frs.EnumerateArray())
+            if (Str(fr, "url") is { } u) imgs.Add(new YtStoryboardImage(u, Num(fr, "duration")));
+        int w = Int(f, "width"), h = Int(f, "height"), rows = Int(f, "rows"), cols = Int(f, "columns");
+        double fps = Num(f, "fps");
+        if (imgs.Count == 0 || w <= 0 || h <= 0 || rows <= 0 || cols <= 0 || fps <= 0) return null;
+        return new YtStoryboard(w, h, rows, cols, fps, imgs);
     }
 
     private static void ReadCaptions(JsonElement root, string prop, bool auto, List<YtCaption> list)

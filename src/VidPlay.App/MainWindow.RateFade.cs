@@ -94,8 +94,14 @@ public partial class MainWindow
     /// 재생을 시작하기 직전: 소리를 0 으로 두고, 재생이 실제로 흐르기 시작하면(OnTick → CheckStartFade) 0.25초에 걸쳐 키운다.
     /// 소리가 나오는 순간 장치가 큰 소리로 시작했다가 볼륨이 적용되거나, 첫 소리 조각이 0 이 아닌 값에서 시작하면 '칙' 하고 튀었다.
     /// </summary>
+    private int _audioCorrections;      // libvlc 소리 시각 보정 횟수 (Log 이벤트에서 셈)
+    private int _correctionsAtStart;
+    private bool _startResynced;
+
     private void BeginStartFade()
     {
+        _correctionsAtStart = Volatile.Read(ref _audioCorrections);
+        _startResynced = false;
         _fadeGen++;
         _fadeTimer?.Stop();
         _fadeTimer = null;
@@ -143,6 +149,18 @@ public partial class MainWindow
         long t = _mp.Time;
         if (_startFadeFrom < 0) { _startFadeFrom = t; return; }   // 처음 본 위치에서 한 번 더 움직이면
         if (t <= _startFadeFrom) return;
+        // 소리가 아직 0 인 동안 libvlc 가 소리 시각을 보정했다면(소리 장치가 영상보다 늦게 시작 → 버리거나 빠르게 늘여 따라잡음)
+        // 그 보정이 페이드 뒤까지 이어져 '잡음'으로 들린다 → 그 자리로 한 번 다시 이동해(소리 장치는 이미 켜져 있음) 처음부터 맞춘다.
+        if (!_startResynced && Volatile.Read(ref _audioCorrections) > _correctionsAtStart)
+        {
+            _startResynced = true;
+            long at = Math.Max(0, _startFadeFrom);
+            System.Diagnostics.Trace.WriteLine($"[audio] start corrections {Volatile.Read(ref _audioCorrections) - _correctionsAtStart} -> resync at {at}");
+            _mp.Time = at;
+            _startFadeFrom = -1;
+            _correctionsAtStart = Volatile.Read(ref _audioCorrections);
+            return;
+        }
         _startFadePending = false;
         if (_fadeTimer == null)
             FadeGain(1, 250, () => System.Diagnostics.Trace.WriteLine($"[audio] start fade-in done at t={_mp.Time} volume={_mp.Volume}"));

@@ -85,6 +85,10 @@ public partial class MainWindow
             // 소리 감시: 늦게 도착해 버려지는 소리 조각 수를 센다 (OnTick 에서 많으면 다시 맞춤)
             if (e.Message != null && e.Message.StartsWith("buffer too late", StringComparison.Ordinal))
                 Interlocked.Increment(ref _audioDrops);
+            // 소리 시각 보정(버림 · 빈 소리 · 늘이기/줄이기): 시작할 때 생기면 CheckStartFade 가 한 번 다시 맞춘다
+            if (e.Message != null && (e.Message.StartsWith("buffer too late", StringComparison.Ordinal)
+                || e.Message.StartsWith("playback too", StringComparison.Ordinal) || e.Message.StartsWith("playback way too", StringComparison.Ordinal)))
+                Interlocked.Increment(ref _audioCorrections);
 #if DEBUG
             // 개발용: libvlc 경고 · 오류를 trace.log 에 남긴다
             Trace.WriteLine($"[vlc {e.Level}] @{_ytClock.ElapsedMilliseconds} t={Volatile.Read(ref _lastVlcTime)} {e.Module}: {e.Message}");

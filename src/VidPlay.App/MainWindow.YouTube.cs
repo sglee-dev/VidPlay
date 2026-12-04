@@ -463,10 +463,16 @@ public partial class MainWindow
         int refusedAtStart = _relay?.RefusedCount ?? 0;
         var startedAt = DateTime.UtcNow;
         var timer = _ytWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        long firstSeen = -1;
         timer.Tick += (_, _) =>
         {
+            // 잘 흐르는지는 '재생 위치가 움직이는지'로 본다. 이어보기는 키프레임(저장한 자리보다 몇 초 앞)에서 시작하므로
+            // '시작 위치를 넘었는지'로 보면 흐르는데도 멈춘 줄 알고 화질을 낮춰 다시 열었다(뭉개짐 · 소리 튐이 한 번 더).
+            long now = _mp.State == VLCState.Playing ? _mp.Time : -1;
+            if (now >= 0 && firstSeen < 0) firstSeen = now;
+            bool flowing = now >= 0 && firstSeen >= 0 && now > firstSeen + 300;
             if (CurrentItem != item || _ytChoice != c || _ended || _mp.State == VLCState.Paused   // 다른 영상 · 사용자가 멈춤
-                || _mp.Time > startAt + 300)                                                     // 잘 흐르고 있음
+                || flowing || _mp.Time > startAt + 300)                                          // 잘 흐르고 있음
             { timer.Stop(); return; }
             bool refused = (_relay?.RefusedCount ?? 0) > refusedAtStart;
             if (!refused && DateTime.UtcNow - startedAt < TimeSpan.FromSeconds(8)) return;
@@ -628,6 +634,9 @@ public partial class MainWindow
                 if (seekMs > 1000)
                 {
                     opts.Add(":start-time=" + (seekMs / 1000.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+                    // 키프레임(온전한 화면)에서 시작: 조각 중간부터 디코딩하면 다음 키프레임까지 화면이 뭉개져 보였다.
+                    // 이어보기 · 화질 바꾸기는 저장한 자리보다 1~2초 앞에서 시작해도 괜찮다.
+                    opts.Add(":input-fast-seek");
                     _pendingSeekMs = -1;
                     if (!quietSeek) ShowToast("arrow-counter-clockwise", $"{MediaFormats.FormatTime(seekMs)}부터 이어서 재생");
                 }

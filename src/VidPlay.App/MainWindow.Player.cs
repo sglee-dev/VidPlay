@@ -963,6 +963,22 @@ public partial class MainWindow
     // ---------- 진행 막대 끌기 ----------
     private bool _scrubbing;          // 내 PC 파일을 끄는 중 (화면이 따라오고 소리는 잠깐 끔)
     private DateTime _lastScrubSeek;
+    private DispatcherTimer? _scrubTrail;
+    private long _scrubPendingMs;
+    private const double ScrubGapMs = 150;
+
+    private void ScrubSeek(long ms)
+    {
+        _lastScrubSeek = DateTime.UtcNow;
+        _mp.Time = ms;
+        _lastVlcTime = -1;
+    }
+
+    private void OnScrubTrail(object? sender, EventArgs e)
+    {
+        _scrubTrail?.Stop();
+        if (_scrubbing && Seek.IsScrubbing) ScrubSeek(_scrubPendingMs);
+    }
 
     private void OnSeekUser(double v, bool final)
     {
@@ -972,6 +988,7 @@ public partial class MainWindow
         TimeText.Text = $"{MediaFormats.FormatTime(ms)} / {MediaFormats.FormatTime(len)}";
         if (final)
         {
+            _scrubTrail?.Stop();
             SeekTo(ms);   // 놓은 자리로 정확히
             if (_scrubbing) { _scrubbing = false; ApplyAudioState(); }
         }
@@ -981,11 +998,22 @@ public partial class MainWindow
             // 유튜브 등 온라인 영상은 자리를 옮길 때마다 인터넷에서 새로 받아야 해 버벅이므로 미리보기 그림으로 대신한다(OnSeekHover).
             if (!_scrubbing) { _scrubbing = true; ApplyAudioState(); }   // 끄는 동안 소리 끔
             var now = DateTime.UtcNow;
-            if ((now - _lastScrubSeek).TotalMilliseconds >= 150)
+            double since = (now - _lastScrubSeek).TotalMilliseconds;
+            if (since >= ScrubGapMs)
             {
-                _lastScrubSeek = now;
-                _mp.Time = ms;
-                _lastVlcTime = -1;
+                _scrubTrail?.Stop();
+                ScrubSeek(ms);
+            }
+            else
+            {
+                // 너무 잦아 건너뛴 자리: 마우스를 멈추고 누르고만 있어도 마지막 자리가 화면에 나오도록 잠시 뒤 한 번 더
+                _scrubPendingMs = ms;
+                _scrubTrail ??= new DispatcherTimer();
+                _scrubTrail.Stop();
+                _scrubTrail.Interval = TimeSpan.FromMilliseconds(ScrubGapMs - since);
+                _scrubTrail.Tick -= OnScrubTrail;
+                _scrubTrail.Tick += OnScrubTrail;
+                _scrubTrail.Start();
             }
         }
         Activity();

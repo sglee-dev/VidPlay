@@ -7,7 +7,8 @@ namespace VidPlay.App;
 /// 리스트(플레이리스트 · URL 리스트)를 불러온 파일에 연결해, 리스트가 바뀌면 그 파일에 자동으로 저장한다.
 /// - 연결: 파일 하나를 불러오거나 '파일로 저장' 했을 때. 저장할 수 있는 형식(txt · html · csv · json · xlsx)만.
 /// - 저장: 바뀐 뒤 1초 모아서 한 번 (줄을 끌어 옮기거나 여러 개 지울 때 매번 쓰지 않게).
-/// - 처음 덮어쓰기 전에 원래 파일을 '이름.bak' 으로 남긴다 (리스트에는 동영상 · 웹 주소만 들어가므로 파일 속 다른 내용을 잃지 않게).
+/// - 원본을 '.bak' 으로 남기지 않는다 (사용자 요청 2026-12-05). 리스트에는 동영상 · 웹 주소만 들어가므로
+///   파일 속 다른 내용(html 의 다른 글, 엑셀의 다른 칸 등)은 덮어쓰면 사라진다.
 /// - 리스트를 모두 비우면 연결만 끊고 파일은 그대로 둔다.
 /// </summary>
 public sealed class ListAutoSave
@@ -19,7 +20,6 @@ public sealed class ListAutoSave
     private readonly Action<string, object> _write;   // 뒤에서 파일로 쓴다
     private readonly Action<string, bool> _notify;    // (안내 문구, 오류인지)
     private readonly DispatcherTimer _timer;
-    private bool _backedUp;
     private bool _suspended;
 
     public ListAutoSave(Func<int> count, Func<object> snapshot, Action<string, object> write, Action<string, bool> notify)
@@ -41,22 +41,21 @@ public sealed class ListAutoSave
     public string LinkLoaded(IReadOnlyList<string> paths)
     {
         if (!CanLink(paths)) { Unlink(); return ""; }
-        Link(paths[0], alreadySaved: false);
-        return $" · 바꾸면 '{Path.GetFileName(FilePath)}' 에 자동 저장 (원본은 .bak 로 남김)";
+        Link(paths[0]);
+        return $" · 바꾸면 '{Path.GetFileName(FilePath)}' 에 자동 저장";
     }
 
-    /// <summary>'파일로 저장' 한 파일에 연결한다 (방금 이 리스트로 썼으므로 백업하지 않는다).</summary>
+    /// <summary>'파일로 저장' 한 파일에 연결한다.</summary>
     public void LinkSaved(string path)
     {
         if (!Savable.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)) { Unlink(); return; }
-        Link(path, alreadySaved: true);
+        Link(path);
     }
 
-    private void Link(string path, bool alreadySaved)
+    private void Link(string path)
     {
         _timer.Stop();
         FilePath = path;
-        _backedUp = alreadySaved;
     }
 
     public void Unlink()
@@ -94,7 +93,7 @@ public sealed class ListAutoSave
     {
         if (!_timer.IsEnabled || FilePath == null) return;
         _timer.Stop();
-        try { BackupOnce(FilePath); _write(FilePath, _snapshot()); } catch { }
+        try { _write(FilePath, _snapshot()); } catch { }
     }
 
     private async Task SaveNowAsync()
@@ -104,19 +103,12 @@ public sealed class ListAutoSave
         var data = _snapshot();
         try
         {
-            await Task.Run(() => { BackupOnce(path); _write(path, data); });
+            await Task.Run(() => _write(path, data));
         }
         catch (Exception ex)
         {
             Unlink();
             _notify($"'{Path.GetFileName(path)}' 에 자동 저장하지 못해 연결을 끊었습니다: {ex.Message}", true);
         }
-    }
-
-    private void BackupOnce(string path)
-    {
-        if (_backedUp) return;
-        if (File.Exists(path)) File.Copy(path, path + ".bak", overwrite: true);
-        _backedUp = true;
     }
 }

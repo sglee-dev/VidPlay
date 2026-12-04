@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using LibVLCSharp.Shared;
 using VidPlay.Core;
 using VidPlay.Core.Online;
@@ -18,10 +19,12 @@ public partial class MainWindow
     private void InitInfoPane()
     {
         QueueSplit.RowDefinitions[2].Height = new GridLength(Math.Max(InfoMin, _settings.InfoPaneHeight));
+        // 창을 줄이면 정보 칸이 플레이리스트를 밀어내지 않게 그때그때 줄인다 (기억한 높이는 그대로 — 창을 키우면 돌아옴)
+        QueueSplit.SizeChanged += (_, _) => FitInfoPane();
         InfoSplitter.DragCompleted += (_, _) =>
         {
             double h = QueueSplit.RowDefinitions[2].ActualHeight;
-            double max = Math.Max(InfoMin, QueueSplit.Bounds.Height * InfoMaxFrac);
+            double max = InfoMax(QueueSplit.Bounds.Height);
             h = Math.Clamp(h, InfoMin, max);
             QueueSplit.RowDefinitions[2].Height = new GridLength(h);
             _settings.InfoPaneHeight = Math.Round(h);
@@ -36,6 +39,19 @@ public partial class MainWindow
             }
             catch { }
         };
+    }
+
+    /// <summary>정보 칸의 최대 높이: 패널의 80% 까지, 그리고 플레이리스트 최소 높이(90) + 가운데 막대(11)는 늘 남긴다.</summary>
+    private static double InfoMax(double total) => Math.Max(InfoMin, Math.Min(total * InfoMaxFrac, total - 90 - 11));
+
+    private void FitInfoPane()
+    {
+        double total = QueueSplit.Bounds.Height;
+        if (total <= 0) return;
+        double max = InfoMax(total);
+        double want = Math.Clamp(_settings.InfoPaneHeight, InfoMin, max);
+        if (Math.Abs(QueueSplit.RowDefinitions[2].Height.Value - want) > 0.5)
+            QueueSplit.RowDefinitions[2].Height = new GridLength(want);
     }
 
     /// <summary>영상 정보 칸에서 쓰는 키: Ctrl+C · Ctrl+A · Ctrl+Insert(복사 · 전체 선택), Shift+방향키 · Home · End(선택 넓히기).</summary>
@@ -58,6 +74,7 @@ public partial class MainWindow
     private void ShowItemInfo(PlayItem item)
     {
         ReleaseInfoFocus();
+        _statPath = null; _stat = null; _tracksReady = false;   // 새 파일: 앞 파일의 크기 · 트랙을 쓰지 않는다
         if (item.IsOnline)
         {
             if (item.Yt is { } v && item.YtFresh) ShowOnlineInfo(item, v);
@@ -75,28 +92,53 @@ public partial class MainWindow
         InfoText.CaretIndex = 0;
     }
 
+    // 파일 크기 · 날짜는 파일마다 한 번, 화면 스레드 밖에서 읽는다 (공유 폴더 · 느린 드라이브에서 화면이 멈추지 않게)
+    private string? _statPath;
+    private (long Size, DateTime Modified)? _stat;
+    // 지금 파일의 재생이 시작되어(길이 · 화면 · 트랙 이벤트) 트랙 정보를 믿을 수 있는지 — 시작 전에는 앞 파일 것이 남아 있다
+    private bool _tracksReady;
+
+    private void LoadFileStat(string path)
+    {
+        _statPath = path; _stat = null;
+        _ = Task.Run(() =>
+        {
+            try { var fi = new FileInfo(path); return fi.Exists ? (fi.Length, fi.LastWriteTime) : ((long, DateTime)?)null; }
+            catch { return null; }
+        }).ContinueWith(t => Dispatcher.UIThread.Post(() =>
+        {
+            if (_statPath != path) return;   // 그사이 다른 파일로 바뀜
+            _stat = t.Result;
+            RefreshLocalInfo();
+        }), TaskScheduler.Default);
+    }
+
+    /// <summary>재생이 시작된 뒤의 이벤트(길이 · 화면 · 트랙 추가)에서 부른다: 이제 트랙 정보가 지금 파일 것이다.</summary>
+    private void RefreshLocalInfoTracks()
+    {
+        _tracksReady = true;
+        RefreshLocalInfo();
+    }
+
     /// <summary>
     /// 내 PC 파일: 재생하는 파일의 정보 — 이름 · 폴더 · 크기 · 수정한 날짜, 그리고 재생이 시작되어 알게 되면
-    /// 길이 · 해상도 · 초당 프레임 · 영상/오디오/자막 트랙(코덱 · 채널 · 샘플레이트 · 언어). 길이와 화면 크기를 알게 될 때 다시 채운다.
+    /// 길이 · 해상도 · 초당 프레임 · 영상/오디오/자막 트랙(코덱 · 채널 · 샘플레이트 · 언어). 길이 · 화면 · 트랙을 알게 될 때 다시 채운다.
     /// </summary>
     private void RefreshLocalInfo()
     {
         if (CurrentItem is not { IsOnline: false } it) return;
+        if (_statPath != it.Path) { _tracksReady = false; LoadFileStat(it.Path); }
         var lines = new List<string>
         {
             "파일  " + Path.GetFileName(it.Path),
             "폴더  " + (Path.GetDirectoryName(it.Path) ?? ""),
         };
-        try
+        if (_stat is { } st)
         {
-            var fi = new FileInfo(it.Path);
-            if (fi.Exists)
-            {
-                lines.Add("크기  " + Size(fi.Length));
-                lines.Add("수정한 날짜  " + fi.LastWriteTime.ToString("yyyy. M. d. HH:mm", CultureInfo.InvariantCulture));
-            }
+            lines.Add("크기  " + Size(st.Size));
+            lines.Add("수정한 날짜  " + st.Modified.ToString("yyyy. M. d. HH:mm", CultureInfo.InvariantCulture));
         }
-        catch { }
+        if (!_tracksReady) { SetInfo(lines); return; }
         if (_length > 0) lines.Add("길이  " + MediaFormats.FormatTime(_length));
         if (_videoW > 0 && _videoH > 0)
         {
@@ -106,7 +148,9 @@ public partial class MainWindow
         }
         try
         {
-            if (_mp.Media is { } media)
+            // Media 를 꺼내면 libvlc 참조가 하나 늘어난다 → 다 쓰면 놓아 준다 (안 놓으면 파일마다 조금씩 샌다)
+            using var media = _mp.Media;
+            if (media != null)
                 foreach (var tr in media.Tracks)
                 {
                     var kind = tr.TrackType switch { TrackType.Video => "영상", TrackType.Audio => "오디오", TrackType.Text => "자막", _ => null };
@@ -117,7 +161,12 @@ public partial class MainWindow
                     lines.Add($"{kind}  {codec}{extra}{lang}");
                 }
         }
-        catch { /* 트랙 정보를 아직 모르면 길이 · 해상도를 알게 될 때 다시 채운다 */ }
+        catch { /* 트랙 정보를 아직 모르면 길이 · 화면 · 트랙을 알게 될 때 다시 채운다 */ }
+        SetInfo(lines);
+    }
+
+    private void SetInfo(List<string> lines)
+    {
         var text = string.Join(Environment.NewLine, lines);
         if (InfoText.Text != text) InfoText.Text = text;
     }

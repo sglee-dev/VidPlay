@@ -155,7 +155,21 @@ public sealed class AppSettings
         try
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOpts));
+            // 임시 파일에 다 쓴 뒤 한 번에 바꿔 끼운다 — 쓰는 도중 꺼져도 설정 파일이 반쯤 쓰인 채로 남지 않는다.
+            // 임시 파일 이름은 프로그램마다 달리 해(여러 개 실행 · 개발판과 설치판) 동시에 저장해도 서로 막지 않게 하고,
+            // 다른 프로그램이 마침 바꿔 끼우는 중이면 잠깐 뒤 한 번 더 해 본다.
+            var json = JsonSerializer.Serialize(this, JsonOpts);
+            var tmp = $"{FilePath}.{Environment.ProcessId}.tmp";
+            try
+            {
+                File.WriteAllText(tmp, json);
+                for (int i = 0; ; i++)
+                {
+                    try { File.Move(tmp, FilePath, overwrite: true); break; }
+                    catch (IOException) when (i < 3) { Thread.Sleep(50); }
+                }
+            }
+            finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
         }
         catch { /* 저장 실패는 무시 */ }
     }

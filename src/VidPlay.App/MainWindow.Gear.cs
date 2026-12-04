@@ -255,7 +255,7 @@ public partial class MainWindow
             uint w = 0, h = 0;
             if (_mp.Size(0, ref w, ref h)) lines.Add($"해상도  {w} × {h}");
             lines.Add($"초당 프레임  {_mp.Fps:0.##}");
-            var media = _mp.Media;
+            using var media = _mp.Media;   // libvlc 참조 하나 늘어남 → 다 쓰면 놓아 준다
             if (media != null)
                 foreach (var tr in media.Tracks)
                 {

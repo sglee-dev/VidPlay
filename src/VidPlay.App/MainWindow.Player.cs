@@ -113,6 +113,8 @@ public partial class MainWindow
             ShowToast("x", CurrentItem?.IsOnline == true ? "영상을 재생할 수 없습니다" : "이 파일을 재생할 수 없습니다");
         });
         _mp.Vout += (_, _) => UI(OnVideoOut);
+        // 트랙이 생길 때(소리만 있는 파일은 Vout 이 오지 않는다) 영상 정보 칸의 코덱 줄을 채운다
+        _mp.ESAdded += (_, _) => UI(() => { if (CurrentItem is { IsOnline: false }) RefreshLocalInfoTracks(); });
         _mp.Buffering += (_, e) => { var c = e.Cache; UI(() => OnBuffering(c)); };
         _mp.LengthChanged += (_, e) => { var l = e.Length; UI(() => OnLength(l)); };
 
@@ -643,7 +645,7 @@ public partial class MainWindow
     {
         _length = len;
         if (len <= 0) return;
-        RefreshLocalInfo();   // 내 PC 파일: 영상 정보 칸에 길이 넣기
+        RefreshLocalInfoTracks();   // 내 PC 파일: 영상 정보 칸에 길이 · 트랙 넣기
         try
         {
             var ch = _mp.FullChapterDescriptions(-1);

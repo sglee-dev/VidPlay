@@ -378,7 +378,7 @@
                     <local:PhIcon Classes="ico" Width="16" Height="16" Kind="cd:clippy"/>
                   </Button>
                 </Grid>
-                <TextBox Grid.Row="1" x:Name="InfoText" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                <TextBox Grid.Row="1" x:Name="InfoText" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" IsTabStop="False"
                          FontSize="12" Padding="8,6" VerticalContentAlignment="Top" MinHeight="0" CaretBrush="Transparent"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                          Watermark="영상을 재생하면 조회수 · 올린 날짜 · 설명이 여기에 나옵니다"/>

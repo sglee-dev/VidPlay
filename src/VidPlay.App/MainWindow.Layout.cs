@@ -19,7 +19,7 @@ public partial class MainWindow
     private int _videoW, _videoH;
     private bool _portraitFit;          // 세로 영상에 맞춰 창을 바꿔 놓은 상태
     private bool _portraitQueue;        // 세로 배치에서 대기열을 펼쳤는지
-    private (double W, double H, PixelPoint Pos, double MinW)? _beforePortrait;
+    private (double W, double H, PixelPoint Pos, double MinW, bool Queue)? _beforePortrait;   // Queue: 그때 플레이리스트가 펼쳐져 있었는지
 
     private bool IsPortraitVideo => _videoW > 0 && _videoH > _videoW * 1.05;
     /// <summary>세로 영상에 맞춘 배치(세로 창 · 세로 최대화 · 세로 전체 화면)를 쓸지.</summary>
@@ -205,7 +205,7 @@ public partial class MainWindow
     private void ApplyVideoShape(int w, int h)
     {
         _videoW = w; _videoH = h;
-        RefreshLocalInfo();   // 내 PC 파일: 영상 정보 칸에 해상도 넣기
+        RefreshLocalInfoTracks();   // 내 PC 파일: 영상 정보 칸에 해상도 · 트랙 넣기
         UpdateFill();
         ApplySubtitleStyle();
         UpdateQualityBadge();
@@ -530,7 +530,7 @@ public partial class MainWindow
         double s = DesktopScaling;
         if (!_portraitFit)
         {
-            _beforePortrait = (Width, Height, Position, MinWidth);
+            _beforePortrait = (Width, Height, Position, MinWidth, _settings.ShowQueue);
             _portraitQueue = _settings.ShowQueue;   // 세로 영상도 마지막에 둔 접기 · 펴기 상태로
         }
         _portraitFit = true;
@@ -563,7 +563,14 @@ public partial class MainWindow
         if (_beforePortrait is { } b)
         {
             MinWidth = b.MinW;
-            MoveWindow(b.W, b.H, b.Pos);
+            // 세로 영상을 보는 동안 플레이리스트를 접거나 폈으면(설정을 함께 씀) 창 폭도 그만큼 맞춰 영상 칸 크기를 지킨다
+            double w = b.W;
+            if (b.Queue != _settings.ShowQueue)
+            {
+                double qw = (_naturalSize.TryGetValue(QueuePanel, out var nq) && nq > 0 ? nq : 330) - QueueStrip.Width;
+                w = Math.Max(b.MinW, w + (_settings.ShowQueue ? qw : -qw));
+            }
+            MoveWindow(w, b.H, b.Pos);
         }
         _beforePortrait = null;
         UpdateChrome();
@@ -584,6 +591,7 @@ public partial class MainWindow
         else
         {
             _settings.ShowQueue = !_settings.ShowQueue;
+            if (_portraitFit) _portraitQueue = _settings.ShowQueue;   // 세로 영상의 전체 화면 · 미니에서 눌러도 둘이 어긋나지 않게
             SaveSettings();   // 종료 때 따로 저장하지 않는 경우가 있어(이어보기 끔) 바꾸는 즉시 저장
             // 가로 영상: 대기열(폭 330)을 접거나 펴면 영상 영역 비율이 바뀌어 좌우에 검은 여백이 생긴다 → 창을 다시 맞춘다
             if (_videoW > 0 && !IsPortraitVideo && !_fullscreen && !_mini && WindowState == WindowState.Normal)

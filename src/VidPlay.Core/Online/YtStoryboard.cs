@@ -28,8 +28,11 @@ public sealed record YtStoryboard(int Width, int Height, int Rows, int Columns, 
         return (img.Url, idx % Columns, idx / Columns);
     }
 
-    /// <summary>yt-dlp 형식 목록의 storyboard(sb0 · sb1 …) 중 가로 maxWidth 이하에서 가장 큰 것.</summary>
-    public static YtStoryboard? PickBest(IEnumerable<YtStoryboard> boards, int maxWidth = 320) =>
-        boards.Where(b => b.Width <= maxWidth && b.Images.Count > 0).OrderByDescending(b => b.Width).FirstOrDefault()
-        ?? boards.Where(b => b.Images.Count > 0).OrderBy(b => b.Width).FirstOrDefault();
+    /// <summary>
+    /// yt-dlp 형식 목록의 storyboard(sb0 · sb1 …) 중 가로 · 세로 모두 maxSide 이하에서 칸 넓이가 가장 큰 것.
+    /// 넓이로 고르는 까닭: 세로 영상은 50×90 칸과 48×27 칸이 함께 오기도 해 가로 길이만 보면 엉뚱한 것을 고를 수 있다.
+    /// </summary>
+    public static YtStoryboard? PickBest(IEnumerable<YtStoryboard> boards, int maxSide = 320) =>
+        boards.Where(b => b.Width <= maxSide && b.Height <= maxSide && b.Images.Count > 0).OrderByDescending(b => b.Width * b.Height).FirstOrDefault()
+        ?? boards.Where(b => b.Images.Count > 0).OrderBy(b => b.Width * b.Height).FirstOrDefault();
 }

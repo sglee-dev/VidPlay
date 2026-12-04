@@ -26,6 +26,7 @@ public partial class MainWindow
             return false;
         }
         SeekThumbBox.IsVisible = true;
+        SizeThumbBox(sb.Width, sb.Height);
         var task = Sheet(at.Url);
         if (task.IsCompletedSuccessfully && task.Result is { } bmp)
         {
@@ -44,6 +45,17 @@ public partial class MainWindow
         }
         else { SeekThumbBox.IsVisible = false; return false; }   // 못 받음
         return true;
+    }
+
+    /// <summary>미리보기 칸을 영상 모양에 맞춘다: 가로 영상은 너비 192, 세로 영상은 높이 144 (잘리지 않게).</summary>
+    private void SizeThumbBox(int w, int h)
+    {
+        if (w <= 0 || h <= 0) { w = 16; h = 9; }
+        double bw, bh;
+        if (w >= h) { bw = 192; bh = Math.Clamp(192.0 * h / w, 60, 144); }
+        else { bh = 144; bw = Math.Clamp(144.0 * w / h, 60, 192); }
+        if (SeekThumbBox.Width != bw) SeekThumbBox.Width = bw;
+        if (SeekThumbBox.Height != bh) SeekThumbBox.Height = bh;
     }
 
     private Task<Bitmap?> Sheet(string url)

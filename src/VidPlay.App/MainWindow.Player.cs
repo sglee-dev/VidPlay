@@ -1031,7 +1031,7 @@ public partial class MainWindow
         var ch = ChapterAt(ms);
         SeekTipText.Text = ch.Length > 0 ? $"{MediaFormats.FormatTime(ms)}  ·  {ch}" : MediaFormats.FormatTime(ms);
         bool thumb = ShowSeekThumb(ms);
-        Canvas.SetTop(SeekTip, thumb ? -34 - 108 - 4 : -34);
+        Canvas.SetTop(SeekTip, thumb ? -34 - SeekThumbBox.Height - 4 : -34);
         SeekTip.IsVisible = true;
         double w = SeekTip.Bounds.Width > 0 ? SeekTip.Bounds.Width : thumb ? 212 : 60;
         Canvas.SetLeft(SeekTip, Math.Clamp(x - w / 2, 0, Math.Max(0, Seek.Bounds.Width - w)));
@@ -1042,7 +1042,7 @@ public partial class MainWindow
         v = Math.Clamp(v, 0, 100);
         VolBar.Value = v / 100.0;
         _settings.Volume = v;
-        if (v > 0) _settings.Muted = false;   // 소리를 올리면 음소거 풀기 (유튜브와 같음)
+        if (v > 0) _settings.Muted = false;   // 소리를 올리면 음소거 풀기
         ApplyAudioState();
         UpdateVolumeIcon();
         if (toast) ShowToast(v == 0 ? "speaker-x" : v < 40 ? "speaker-low" : "speaker-high", $"{v}%");

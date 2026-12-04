@@ -43,6 +43,21 @@ public class YtStoryboardTests
     }
 
     [Fact]
+    public void PickBest_VerticalVideo_PicksLargestCellNotWidest()
+    {
+        // 실제 세로 영상(2158×3840)의 목록: sb1 25×45, sb2 48×27, sb0 50×90
+        var img = new[] { new YtStoryboardImage("x", 10) };
+        var boards = new[]
+        {
+            new YtStoryboard(25, 45, 10, 10, 0.2, img),
+            new YtStoryboard(48, 27, 10, 10, 0.2, img),
+            new YtStoryboard(50, 90, 5, 5, 0.2, img),
+        };
+        var best = YtStoryboard.PickBest(boards)!;
+        Assert.Equal((50, 90), (best.Width, best.Height));
+    }
+
+    [Fact]
     public void Parser_ReadsStoryboardFromYtDlpJson()
     {
         const string json = """

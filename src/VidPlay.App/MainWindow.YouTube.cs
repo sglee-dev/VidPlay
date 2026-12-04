@@ -373,7 +373,7 @@ public partial class MainWindow
     /// libvlc 는 이 중계기 주소로 소리를 읽으므로 첫 조각을 메모리에서 바로 받는다 — 영상보다 소리가 늦게 와
     /// 시작 0.3~0.4초가 버려지던 것을 막는다. 돌려주는 Url 은 중계기 주소. 실패하면 null (예전 HLS 소리로).
     /// </summary>
-    private async Task<(string Url, Mp4Index Index)?> FetchAudioIndexAsync(YtVideo v, string? lang, PlayItem item)
+    private async Task<(string Url, Mp4Index Index)?> FetchAudioIndexAsync(HttpClient http, YtVideo v, string? lang, PlayItem item)
     {
 #if DEBUG
         if (Environment.GetEnvironmentVariable("VIDPLAY_PACKEDAUDIO") == "1") return null;   // 시험용: 예전 방식
@@ -385,11 +385,27 @@ public partial class MainWindow
             if (m4a == null) { Trace.WriteLine("[yt] continuous audio: no m4a"); return null; }
             var local = Relay.Register(m4a.Url, v.UserAgent);
             var head = await Relay.WarmAsync(local);
-            var index = head == null ? null : Mp4Index.Parse(head);
-            if (index == null) { Trace.WriteLine($"[yt] continuous audio: {(head == null ? "head fetch failed" : "no sidx")}"); return null; }
-            item.AudioRelayUrl = local;
-            Trace.WriteLine($"[yt] continuous audio: {m4a.Id} {m4a.ACodec} {m4a.Abr:0}k, {index.Segments.Count} segments (relay, head {head!.Length / 1024} KB)");
-            return (local, index);
+            if (head == null)   // 일시적인 실패(연결 끊김 등)는 한 번 더
+            {
+                Trace.WriteLine("[yt] continuous audio: relay head fetch failed, retry");
+                await Task.Delay(300);
+                head = await Relay.WarmAsync(local);
+            }
+            if (head != null && Mp4Index.Parse(head) is { } index)
+            {
+                item.AudioRelayUrl = local;
+                Trace.WriteLine($"[yt] continuous audio: {m4a.Id} {m4a.ACodec} {m4a.Abr:0}k, {index.Segments.Count} segments (relay, head {head.Length / 1024} KB)");
+                return (local, index);
+            }
+            // 중계기로 못 받으면 유튜브에서 색인만 바로 받아, 중계기 없이 이어진 소리로 (예전 HLS 소리는 끊김이 있어 마지막 수단)
+            using var req = new HttpRequestMessage(HttpMethod.Get, m4a.Url);
+            req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 262_143);
+            using var resp = await http.SendAsync(req);
+            resp.EnsureSuccessStatusCode();
+            var direct = Mp4Index.Parse(await resp.Content.ReadAsByteArrayAsync());
+            if (direct == null) { Trace.WriteLine("[yt] continuous audio: no sidx"); return null; }
+            Trace.WriteLine($"[yt] continuous audio: {m4a.Id} direct (relay failed), {direct.Segments.Count} segments");
+            return (m4a.Url, direct);
         }
         catch (Exception ex) { Trace.WriteLine($"[yt] continuous audio failed: {ex.Message}"); return null; }   // 예전 방식(HLS 소리)으로
     }
@@ -534,7 +550,7 @@ public partial class MainWindow
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
             if (!string.IsNullOrEmpty(v.UserAgent)) http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", v.UserAgent);
             var audioTask = item.ContinuousAudioFailed ? Task.FromResult<(string Url, Mp4Index Index)?>(null)
-                : FetchAudioIndexAsync(v, lang, item);   // 소리 파일 색인은 목록과 동시에 받는다 (시작이 늦어지지 않게)
+                : FetchAudioIndexAsync(http, v, lang, item);   // 소리 파일 색인은 목록과 동시에 받는다 (시작이 늦어지지 않게)
             var master = await http.GetStringAsync(v.HlsManifest);
             var one = HlsOneAudio.Clean(master, lang, v.HlsManifest!);
             var dir = Path.Combine(Path.GetTempPath(), "VidPlay");

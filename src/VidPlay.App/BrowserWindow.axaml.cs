@@ -611,7 +611,7 @@ public partial class BrowserWindow : Window
     public void AddUrls(IEnumerable<string> urls) => AddUrls(urls.Select(u => new UrlEntry(u, "")));
 
     /// <summary>주소(와 제목)들을 리스트 끝에 넣는다 (이미 있는 주소는 건너뜀, 비어 있던 제목은 채움).</summary>
-    public void AddUrls(IEnumerable<UrlEntry> entries, int goneSkipped = 0, int dupAlready = 0, int videosSkipped = 0)
+    public void AddUrls(IEnumerable<UrlEntry> entries, int goneSkipped = 0, int dupAlready = 0, int videosSkipped = 0, string extra = "")
     {
         int dup = dupAlready;
         var known = new HashSet<string>(_items.Select(i => i.Url.TrimEnd('/')), StringComparer.Ordinal);
@@ -645,7 +645,7 @@ public partial class BrowserWindow : Window
         if (dup > 0) skipped.Add($"이미 있는 {dup}개");
         if (videosSkipped > 0) skipped.Add($"동영상 링크 {videosSkipped}개");
         var tail = skipped.Count > 0 ? $" ({string.Join(", ", skipped)}는 넣지 않음)" : "";
-        if (added > 0) ShowInfo("link", $"URL 리스트에 {added}개 추가" + tail, seconds: goneSkipped > 0 || videosSkipped > 0 ? 8 : 3);
+        if (added > 0) ShowInfo("link", $"URL 리스트에 {added}개 추가" + tail + extra, seconds: goneSkipped > 0 || videosSkipped > 0 || extra.Length > 0 ? 8 : 3);
         else if (goneSkipped > 0 || videosSkipped > 0) ShowInfo("x", $"추가할 URL 이 없습니다{tail}.", seconds: 6);
         else if (dup > 0) ShowInfo("link", "이미 URL 리스트에 있습니다.", seconds: 3);
     }
@@ -702,7 +702,11 @@ public partial class BrowserWindow : Window
         System.Diagnostics.Trace.WriteLine($"[browser] file urls web={found.Count} videos={videos}");
         if (found.Count == 0)
             ShowInfo("x", videos > 0 ? $"{what}에 웹페이지 URL 이 없습니다 (동영상 링크 {videos}개는 넣지 않음)." : $"{what}에서 URL 을 찾지 못했습니다.", seconds: videos > 0 ? 6 : 4);
-        else await AddCheckedAsync(found, videos);
+        else
+        {
+            string link = UrlFile.LinkLoaded(paths);   // 파일 하나에서 불러왔으면 그 파일과 연결 → 리스트를 바꾸면 자동 저장
+            using (UrlFile.Suspend()) await AddCheckedAsync(found, videos, link);
+        }
     }
 
 
@@ -710,13 +714,13 @@ public partial class BrowserWindow : Window
     /// 주소마다 페이지를 한 번 열어 보고, 없어진 페이지(404 · 410)는 빼고 넣는다.
     /// 확인하면서 받은 제목도 함께 채운다. 연결이 안 되는 것(오프라인 · 시간 초과)은 없어졌다고 단정할 수 없어 그대로 넣는다.
     /// </summary>
-    private async Task AddCheckedAsync(IReadOnlyList<UrlEntry> entries, int videosSkipped = 0)
+    private async Task AddCheckedAsync(IReadOnlyList<UrlEntry> entries, int videosSkipped = 0, string extra = "")
     {
         // 이미 리스트에 있는 주소는 확인할 필요 없이 AddUrls 가 건너뛴다
         var known = new HashSet<string>(_items.Select(i => i.Url.TrimEnd('/')), StringComparer.Ordinal);
         var todo = entries.Where(e => !known.Contains(e.Url.TrimEnd('/'))).GroupBy(e => e.Url).Select(g => g.First()).ToList();
         int dupCount = entries.Count - todo.Count;
-        if (todo.Count == 0) { AddUrls(entries, videosSkipped: videosSkipped); return; }
+        if (todo.Count == 0) { AddUrls(entries, videosSkipped: videosSkipped, extra: extra); return; }
 
         var results = new PageTitle.Info[todo.Count];
         int done = 0;
@@ -749,7 +753,7 @@ public partial class BrowserWindow : Window
             alive.Add(new UrlEntry(todo[i].Url, t));
             _titleTried.Add(todo[i].Url);   // 방금 확인했으니 제목을 다시 받으러 가지 않는다
         }
-        AddUrls(alive, gone, dupCount, videosSkipped);
+        AddUrls(alive, gone, dupCount, videosSkipped, extra);
     }
 
     private async Task SaveListToFileAsync()
@@ -761,7 +765,8 @@ public partial class BrowserWindow : Window
         try
         {
             await Task.Run(() => UrlListFile.Save(path, entries));
-            ShowInfo("floppy-disk", $"URL {entries.Count}개를 '{Path.GetFileName(path)}' 에 저장했습니다.", seconds: 4);
+            UrlFile.LinkSaved(path);   // 이제부터 바꾸면 이 파일에 자동 저장
+            ShowInfo("floppy-disk", $"URL {entries.Count}개를 '{Path.GetFileName(path)}' 에 저장했습니다. 바꾸면 이 파일에 자동 저장합니다.", seconds: 5);
         }
         catch (Exception ex) { ShowInfo("x", "저장하지 못했습니다: " + ex.Message, seconds: 6); }
     }
@@ -799,6 +804,22 @@ public partial class BrowserWindow : Window
     }
 
     private ListReorder<BrowserUrlItem>? _urlReorder;
+
+    private ListAutoSave? _urlFile;
+    /// <summary>불러온 URL 리스트 파일에 자동 저장.</summary>
+    private ListAutoSave UrlFile => _urlFile ??= CreateUrlAutoSave();
+
+    private ListAutoSave CreateUrlAutoSave()
+    {
+        var a = new ListAutoSave(
+            () => _items.Count,
+            () => _items.Select(i => new UrlEntry(i.Url, i.Title)).ToList(),
+            (path, data) => UrlListFile.Save(path, (List<UrlEntry>)data),
+            (msg, error) => ShowInfo(error ? "x" : "link", msg, seconds: 6));
+        _items.CollectionChanged += (_, _) => a.Changed();   // 추가 · 지우기 · 끌어 옮기기 · 비우기
+        Closed += (_, _) => a.Flush();
+        return a;
+    }
 
     private void OnUrlTapped(object? sender, TappedEventArgs e)
     {

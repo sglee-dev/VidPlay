@@ -16,6 +16,21 @@ public partial class MainWindow
 {
     private bool _importing;
 
+    private ListAutoSave? _playlistFile;
+    /// <summary>불러온 플레이리스트 파일에 자동 저장 (유튜브 링크만 — '파일로 저장' 과 같은 규칙).</summary>
+    private ListAutoSave PlaylistFile => _playlistFile ??= CreatePlaylistAutoSave();
+
+    private ListAutoSave CreatePlaylistAutoSave()
+    {
+        var a = new ListAutoSave(
+            () => _queue.Count,
+            () => _queue.Where(q => q.IsYouTube).Select(q => new VideoLink(q.Path, q.Title)).ToList(),
+            (path, data) => VideoLinks.Save(path, (List<VideoLink>)data),
+            (msg, error) => ShowToast(error ? "x" : "queue", msg));
+        _queue.CollectionChanged += (_, _) => a.Changed();   // 추가 · 지우기 · 끌어 옮기기 · 비우기
+        return a;
+    }
+
     /// <summary>끌어놓은 파일이 플레이리스트(링크 목록) 파일인지: 영상 · 음악 · 자막 파일은 아니다.</summary>
     private static bool IsPlaylistFile(string path) =>
         File.Exists(path) && VideoLinks.IsListFile(path)
@@ -94,7 +109,8 @@ public partial class MainWindow
                 add.Add(new PlayItem(fresh[i].Url, string.IsNullOrWhiteSpace(t) ? null : t) { Author = author });
             }
             int added = add.Count;
-            AddToQueue(add);
+            using (PlaylistFile.Suspend()) AddToQueue(add);
+            string link = PlaylistFile.LinkLoaded(files);   // 파일 하나를 불러왔으면 그 파일에 자동 저장
             Program.Log($"[playlist] import links={links.Count} dup={dup} added={added} gone={gone} unknown={unknown} throttled={stop.IsCancellationRequested}");
 
             var skipped = new List<string>();
@@ -102,7 +118,7 @@ public partial class MainWindow
             if (dup > 0) skipped.Add($"이미 있는 {dup}개");
             var tail = skipped.Count > 0 ? $" ({string.Join(", ", skipped)}는 넣지 않음)" : "";
             if (stop.IsCancellationRequested) tail += " · 유튜브가 확인 요청을 잠시 막아 나머지는 확인하지 않고 넣었습니다";
-            ShowToast(added > 0 ? "queue" : "x", added > 0 ? $"플레이리스트에 동영상 {added}개 추가{tail}" : $"넣을 동영상이 없습니다{tail}");
+            ShowToast(added > 0 ? "queue" : "x", added > 0 ? $"플레이리스트에 동영상 {added}개 추가{tail}{link}" : $"넣을 동영상이 없습니다{tail}{link}");
             if (added > 0 && idle) PlayIndex(first);
         }
         finally { _importing = false; }
@@ -142,6 +158,7 @@ public partial class MainWindow
     /// </summary>
     private void SaveListsOnExit()
     {
+        _playlistFile?.Flush();   // 1초 기다리던 자동 저장이 있으면 바로
         if (_settings.KeepPlaylist)
         {
             _settings.SavedPlaylist = _queue.Select(q => new SavedPlayItem
@@ -200,7 +217,8 @@ public partial class MainWindow
         try
         {
             await Task.Run(() => VideoLinks.Save(path, links));
-            ShowToast("queue", $"동영상 링크 {links.Count}개 저장" + (local > 0 ? $" (유튜브 링크가 아닌 {local}개는 뺌)" : ""));
+            PlaylistFile.LinkSaved(path);   // 이제부터 바꾸면 이 파일에 자동 저장
+            ShowToast("queue", $"동영상 링크 {links.Count}개 저장" + (local > 0 ? $" (유튜브 링크가 아닌 {local}개는 뺌)" : "") + " · 바꾸면 이 파일에 자동 저장");
         }
         catch (Exception ex) { ShowToast("x", "저장하지 못했습니다: " + ex.Message); }
     }

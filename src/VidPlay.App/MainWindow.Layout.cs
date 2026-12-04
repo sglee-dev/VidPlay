@@ -531,7 +531,7 @@ public partial class MainWindow
         if (!_portraitFit)
         {
             _beforePortrait = (Width, Height, Position, MinWidth);
-            _portraitQueue = false;
+            _portraitQueue = _settings.ShowQueue;   // 세로 영상도 마지막에 둔 접기 · 펴기 상태로
         }
         _portraitFit = true;
         UpdateChrome();
@@ -575,6 +575,8 @@ public partial class MainWindow
         if (_portraitFit && !_fullscreen && !_mini)
         {
             _portraitQueue = !_portraitQueue;
+            _settings.ShowQueue = _portraitQueue;   // 접기 · 펴기 상태는 다음 실행에도 (세로 영상 포함)
+            SaveSettings();
             // 대기열 폭은 고정값(330)으로: 접히는 애니메이션 중에 읽으면 중간 값이 나와 창 폭이 틀어진다.
             double qw = (_naturalSize.TryGetValue(QueuePanel, out var nq) && nq > 0 ? nq : 330) - QueueStrip.Width;   // 접으면 좁은 띠가 남는다
             MoveWindow(Width + (_portraitQueue ? qw : -qw), Height, null);
@@ -582,6 +584,7 @@ public partial class MainWindow
         else
         {
             _settings.ShowQueue = !_settings.ShowQueue;
+            SaveSettings();   // 종료 때 따로 저장하지 않는 경우가 있어(이어보기 끔) 바꾸는 즉시 저장
             // 가로 영상: 대기열(폭 330)을 접거나 펴면 영상 영역 비율이 바뀌어 좌우에 검은 여백이 생긴다 → 창을 다시 맞춘다
             if (_videoW > 0 && !IsPortraitVideo && !_fullscreen && !_mini && WindowState == WindowState.Normal)
                 DispatcherTimer.RunOnce(FitLandscape, TimeSpan.FromMilliseconds(80));

@@ -30,6 +30,22 @@ public class ChunkedRelayTests
     public void TryParseRange_Invalid(string header) => Assert.False(ChunkedRelay.TryParseRange(header, 1000, out _, out _));
 
     [Fact]
+    public void Has_FalseAfterClear_UnlessKept()
+    {
+        // 다른 영상을 재생하면 Clear 로 앞 영상의 중계 주소가 지워진다 — 다시 돌아온 영상은 Has 로 확인해 목록을 새로 만든다
+        using var relay = new ChunkedRelay();
+        var a = relay.Register("https://example.invalid/a?clen=100", null);
+        var b = relay.Register("https://example.invalid/b?clen=100", null);
+        Assert.True(relay.Has(a)); Assert.True(relay.Has(b));
+        relay.Clear(new[] { b });
+        Assert.False(relay.Has(a));
+        Assert.True(relay.Has(b));
+        relay.Clear();
+        Assert.False(relay.Has(b));
+        Assert.False(relay.Has("https://example.invalid/not-relay"));
+    }
+
+    [Fact]
     public void ClenOf_ReadsGooglevideoLength()
     {
         Assert.Equal(12345, ChunkedRelay.ClenOf("https://x.googlevideo.com/videoplayback?itag=140&clen=12345&dur=10"));

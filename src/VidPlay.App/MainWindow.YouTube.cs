@@ -597,6 +597,14 @@ public partial class MainWindow
         if (item is { IsYouTube: true } && UseHls(v))
         {
             string key = v.Id + "|" + (_ytAudioLang ?? "");
+            // 미리 만들어 둔 목록은 소리를 앱 안 중계 주소로 받는다. 다른 영상을 재생하면 중계가 그 주소를 지우므로
+            // (Relay.Clear) 앞서 준비했거나 봤던 영상으로 돌아오면 목록이 사라진 주소를 가리켜 소리가 안 났다 → 다시 만든다.
+            bool relayGone = item.AudioRelayUrl is { } ru && !Relay.Has(ru);
+            if (relayGone)
+            {
+                Trace.WriteLine("[yt] audio relay for this item was cleared — rebuilding audio list");
+                item.AudioRelayUrl = null; item.OneAudioKey = null;
+            }
             if (item.OneAudioKey == key && File.Exists(item.OneAudioHls)) oneAudio = item.OneAudioHls;
             else
             {

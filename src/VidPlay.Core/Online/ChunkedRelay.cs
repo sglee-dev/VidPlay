@@ -76,6 +76,9 @@ public sealed class ChunkedRelay : IDisposable
         }
     }
 
+    /// <summary>Register 가 돌려준 주소가 아직 등록되어 있는지 (Clear 로 지워졌으면 false).</summary>
+    public bool Has(string localUrl) => IdOf(localUrl) is { } id && _sources.ContainsKey(id);
+
     /// <summary>Register 가 돌려준 주소에서 id 를 꺼낸다 (다른 주소면 null).</summary>
     private string? IdOf(string localUrl)
     {

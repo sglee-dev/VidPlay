@@ -13,16 +13,26 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 .\scripts\make-installer.ps1                  # artifacts\installer\VidPlay-Setup-<버전>.exe
 ```
 
-## 다른 PC 에서 곧장 이어 하기 (2026-12-04 밤 기준 — 여기부터 읽을 것)
+## 다른 PC 에서 곧장 이어 하기 (2026-12-05 기준 — 여기부터 읽을 것)
 
-1. 처음 한 번: `git clone https://github.com/sglee-dev/VidPlay.git` → 폴더에서 `.\scripts\setup-dev.ps1 -SkipInstaller` (도구 설치 · 복원 · 테스트 262개 · 빌드). 이미 받아 둔 PC 는 `git switch main` → `git pull` 뒤 같은 스크립트.
-2. 실행: `dotnet run --project src\VidPlay.App` (개발 빌드는 `%APPDATA%\VidPlay\trace.log` 에 추적 기록).
-3. 모든 작업은 `main` 에 있다. 마지막 정식 버전 **v0.1.6**(Release 에 설치 파일 + `VidPlay-Manual-0.1.6.pdf`), 지금 개발 버전 **0.1.7**.
-4. 바로 할 일 → 아래 '다음에 할 일' 의 **A** 항목.
-
-**이 PC 에 없고 저장소에도 없는 것** (일부러 올리지 않음): 사용자의 시험용 URL · 플레이리스트 파일(유출 금지, 내용 출력 · 커밋 금지), 대화 기록 PDF(대외비, `.gitignore`), 블러 전 원본 스크린샷(`samples/private/`), 설정 파일(`%APPDATA%\VidPlay\settings.json`).
+1. **새로 받기**: 2026-12-05 에 저장소 기록을 고쳐 써서(대외비 정리) 예전에 받아 둔 복사본은 그냥 `git pull` 이 안 된다.
+   새 PC 는 `git clone https://github.com/sglee-dev/VidPlay.git`, 예전 복사본이 있으면 `git fetch --all --tags --force` → `git reset --hard origin/main`
+   (또는 지우고 다시 clone). 그 뒤 `.\scripts\setup-dev.ps1 -SkipInstaller` (도구 설치 · 복원 · 테스트 294개 · 빌드).
+2. 실행: `dotnet run --project src\VidPlay.App`. 개발 빌드는 설치판과 설정 · 기록을 따로 쓴다 — `%APPDATA%\VidPlay-Dev`(settings.json · trace.log · error.log),
+   `%LOCALAPPDATA%\VidPlay-Dev\browser`. 처음 켤 때 설치판 settings.json 을 한 번 복사.
+3. 모든 작업은 `main`. 마지막 정식 버전 **v0.1.13**(Release 에 설치 파일 + `VidPlay-Manual-0.1.13.pdf`), 지금 개발 버전 **0.1.14**.
+4. **저장소에 없는 것 — 이 PC 에서 USB 등으로 옮길 것**: `samples/private/` 통째로(.gitignore)
+   - `test-notes.md` 시험 링크 · 목록(대외비), `tools/` 시험 도구(loopcap · avsync · 스크립트 · 설명서 그림 찍기 · 대화 PDF 만들기, 사용법은 tools/README.md),
+     `claude-memory/` Claude 작업 규칙 메모(새 PC 의 `%USERPROFILE%\.claude\projects\<프로젝트 폴더>\memory\` 에 복사), 설명서 그림 원본, 샘플 영상.
+   - 바탕화면의 대화 기록 PDF(대외비), 예전 기록 백업 `D:\dev\VidPlay-backup-20261205.git`(대외비 포함 — 옮기지 말고 이 PC 에만).
+5. 바로 할 일 → 아래 '다음에 할 일'.
 
 **작업 규칙 (Claude 메모리에 있던 것 — 새 PC 에도 그대로 지킬 것)**
+- **대외비**: 사용자가 주는 파일(파일 이름 포함) · 링크 · 링크 제목 · 플레이리스트 · URL 리스트 · 접속 기록, 우리의 시험 목록 · 시험 링크 · 그 제목. 저장소 파일 · 커밋 메시지 · 릴리스 노트 · 설명서 · 외부 업로드에 넣지 않는다(로컬 samples/private 에만). 예외: 설명서에 쓰는 라이선스 문제없는 영상(Big Buck Bunny, CC BY) 링크.
+- "최종 적용" = 소스 + 사용설명서(HTML · PDF · Release 첨부) + CHANGELOG + 문서까지 모두 반영한 뒤 릴리스.
+- 플레이어 우선순위: 끊김 없이 · 영상/소리 싱크 정확 · 가볍게. 고쳤다고 하기 전에 측정(loopcap · avsync).
+- 설명서 그림은 Big Buck Bunny(CC BY)를 흐림 없이 + 출처 표시, 다른 영상 · 사이트가 보이면 흐리게. 원본은 samples/private/screenshots.
+- 가끔 "설정 › 재생 파일 연결 기능을 추가할지" 물어본다(미룸, 답 없이 만들지 않음). 진행 막대 미리보기는 더 좋은 방법을 찾으면 제안.
 - 사용자에게 보이는 모든 글(중간 안내 · 요약 포함)은 **항상 한국어**. 쉬운 말로.
 - 문서 · 릴리스 노트 · 앱 문구에 '팝업 · 광고 차단', '유튜브 광고 차단/없이' 같은 문구 · 뉘앙스 금지.
 - 대화 기록 저장 파일은 대외비 — GitHub 에 절대 올리지 않는다. 사용자가 저장을 부탁하면 바탕화면에 저장한다(파일 이름 · 번호는 samples/private/test-notes.md — 대외비).
@@ -143,7 +153,7 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
    - [해결됨] 설치된 앱에서 무작위 세로 영상이 0:00 에서 멈추던 문제: 더빙 음성이 여러 개인 영상의 HLS 를 libvlc 3 이 열지 못하고 바로 끝남 → 더빙이 여러 개면 처음부터 따로 받는 방식, HLS 가 15초 안에 0:00 에서 끝나면 자동으로 따로 받는 방식으로 다시 재생(`RetryWithoutHlsIfInstantEnd`). 개발 빌드 · 설치본 모두 재생 확인.
    - 할 일: 제거 시험(`unins000.exe /VERYSILENT` 뒤 폴더 · 레지스트리 · 시작 메뉴가 지워지는지), 로컬 파일 재생 시험(샘플 영상은 `samples/private/` — 새로 받을 때는 사용자에게 먼저 물어볼 것).
    - **시험 규칙**: 유튜브 시험은 사용자가 준 링크를 쓰지 말고, 매번 검색(`yt-dlp "ytsearch8:<무작위 검색어>" --print "%(id)s|%(width)s|%(height)s|%(duration)s|%(is_live)s"`)으로 세로 1개 · 가로 1개를 무작위로 골라 쓴다.
-1. **[해결됨] 유튜브 소리**: 영상 · 소리를 따로 받던 방식(input-slave)은 4K 에서 소리가 늦게 와 버려졌다 → 유튜브 HLS(m3u8, 영상 · 소리 한 묶음)가 있으면 그걸로 재생하도록 바꿈(`UseHls`). 측정: 드라마 · BBB 20초 동안 버려진 소리 0. HLS 는 최대 1080p(영상에 따라 VP9 4K 가능)이고 더빙 음성을 고르면 예전 방식으로 돌아감 —  음소거 버튼이 거꾸로 되던 문제도 고침(설정을 기준으로 재생 시작마다 다시 적용). 2026-12-03 밤 확인: 드라마 자동(HLS) · BBB 4K 직접 선택(HLS, adaptive-maxheight=2160) · MrBeast 한국어 더빙(따로 받는 방식) 모두 소리 켜짐 · 20초 동안 20초 진행 · 버려진 소리 0 · 오류 0.
+1. **[해결됨] 유튜브 소리**: 영상 · 소리를 따로 받던 방식(input-slave)은 4K 에서 소리가 늦게 와 버려졌다 → 유튜브 HLS(m3u8, 영상 · 소리 한 묶음)가 있으면 그걸로 재생하도록 바꿈(`UseHls`). 측정: 드라마 · BBB 20초 동안 버려진 소리 0. HLS 는 최대 1080p(영상에 따라 VP9 4K 가능)이고 더빙 음성을 고르면 예전 방식으로 돌아감 —  음소거 버튼이 거꾸로 되던 문제도 고침(설정을 기준으로 재생 시작마다 다시 적용). 2026-12-03 밤 확인: 드라마 자동(HLS) · BBB 4K 직접 선택(HLS, adaptive-maxheight=2160) · 한국어 더빙이 있는 영상(따로 받는 방식) 모두 소리 켜짐 · 20초 동안 20초 진행 · 버려진 소리 0 · 오류 0.
 2. [해결됨] 드라마 재생이 느리게 진행되던 것: HLS 로 바꾼 뒤 20초 동안 20초 진행 확인 (2026-12-03 밤)
 3. 실제 마우스 · 키보드로 길게 눌러 2/3배속(소리 포함) · ← 되감기 확인
 4. [완료] main 에 합치고 v0.1.0 으로 다시 릴리스 (2026-12-04)

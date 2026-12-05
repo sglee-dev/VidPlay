@@ -20,7 +20,7 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
    (또는 지우고 다시 clone). 그 뒤 `.\scripts\setup-dev.ps1 -SkipInstaller` (도구 설치 · 복원 · 테스트 295개 · 빌드).
 2. 실행: `dotnet run --project src\VidPlay.App`. 개발 빌드는 설치판과 설정 · 기록을 따로 쓴다 — `%APPDATA%\VidPlay-Dev`(settings.json · trace.log · error.log),
    `%LOCALAPPDATA%\VidPlay-Dev\browser`. 처음 켤 때 설치판 settings.json 을 한 번 복사.
-3. 모든 작업은 `main`. 마지막 정식 버전 **v0.1.14**(Release 에 설치 파일 + `VidPlay-Manual-0.1.14.pdf`), 지금 개발 버전 **0.1.15**.
+3. 모든 작업은 `main`. 마지막 정식 버전 **v0.1.15**(Release 에 설치 파일 + `VidPlay-Manual-0.1.15.pdf`), 지금 개발 버전 **0.1.16**.
 4. **저장소에 없는 것 — 이 PC 에서 USB 등으로 옮길 것**: `samples/private/` 통째로(.gitignore)
    - `test-notes.md` 시험 링크 · 목록(대외비), `tools/` 시험 도구(loopcap · avsync · 스크립트 · 설명서 그림 찍기 · 대화 PDF 만들기, 사용법은 tools/README.md),
      `claude-memory/` Claude 작업 규칙 메모(새 PC 의 `%USERPROFILE%\.claude\projects\<프로젝트 폴더>\memory\` 에 복사), 설명서 그림 원본, 샘플 영상.
@@ -87,7 +87,7 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 
 ## 현재 상태 (2026-12-05 기준)
 
-- **[개발 중 0.1.15] 시작 페이드 뺌 (2026-12-05, 사용자 요청)**: `MainWindow.RateFade.cs` — 0.25초 `FadeGain(1, 250)` 대신 재생이 흐르면 바로 볼륨(`CheckStartSound`). 이름 정리: BeginStartFade→`BeginStartHold`, HoldSilentUntilFade→`HoldSilentUntilStart`, CheckStartFade→`CheckStartSound`. 붙잡기 반복과 겹쳐 0 으로 되돌아가지 않게 `_silenceGen` 먼저 올리고 40ms 뒤 한 번 더 적용. 로그 표시는 `[audio] start sound on`(예전 `start fade-in done` — 시험 스크립트 대기 조건도 바꿀 것). 측정: 시작 3초 잡음 0 · 끊김 0, 3회.
+- **v0.1.15 (2026-12-05) — 시작 페이드 뺌 (사용자 요청)**: `MainWindow.RateFade.cs` — 0.25초 `FadeGain(1, 250)` 대신 재생이 흐르면 바로 볼륨(`CheckStartSound`). 이름 정리: BeginStartFade→`BeginStartHold`, HoldSilentUntilFade→`HoldSilentUntilStart`, CheckStartFade→`CheckStartSound`. 붙잡기 반복과 겹쳐 0 으로 되돌아가지 않게 `_silenceGen` 먼저 올리고 40ms 뒤 한 번 더 적용. 로그 표시는 `[audio] start sound on`(예전 `start fade-in done` — 시험 스크립트 대기 조건도 바꿀 것). 측정: 시작 3초 잡음 0 · 끊김 0, 3회. 사용설명서 0.1.15. 릴리스 뒤 VersionPrefix 0.1.16.
 
 - **v0.1.14 (2026-12-05)**: 다시 돌아온 유튜브 영상에서 소리가 안 나던 것 — 미리 준비 · 이미 본 영상의 소리 목록(HLS clean)이 가리키는 중계 주소를 다른 영상 재생 때 `Relay.Clear` 가 지움 → `ChunkedRelay.Has` 로 확인해 지워졌으면 목록을 새로 만듦(`MainWindow.YouTube.cs`). 증상: `adaptive: Failed to create demuxer … Unknown` 뒤 볼륨 -1(소리 출력 없음). 알 수 없는 것: cmd 에서 켠 개발판이 기록 · 설정을 못 쓰던 일(원인 미확인). 사용설명서 0.1.14. 릴리스 뒤 VersionPrefix 0.1.15.
 

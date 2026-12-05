@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-05
+
 ### 바뀜
 - 재생 시작 때 소리를 0.25초에 걸쳐 키우던 것(시작 페이드)을 뺌 — 재생이 흐르기 시작하면 바로 원래 볼륨. 시작 전 소리 잠시 꺼 두기('칙' 잡음 · 앞 영상 소리 새는 것 방지)와 시작 싱크 맞추기, 배속 바꿀 때의 페이드는 그대로
 
@@ -233,7 +235,8 @@
 - 설치 폴더에 LICENSE, THIRD_PARTY_NOTICES, LGPL 전문 포함
 - README, 기술 문서(구조·자막·릴리스·새 PC 개발 환경), 기여 안내, `scripts/setup-dev.ps1`
 
-[Unreleased]: ../../compare/v0.1.14...HEAD
+[Unreleased]: ../../compare/v0.1.15...HEAD
+[0.1.15]: ../../releases/tag/v0.1.15
 [0.1.14]: ../../releases/tag/v0.1.14
 [0.1.13]: ../../releases/tag/v0.1.13
 [0.1.12]: ../../releases/tag/v0.1.12

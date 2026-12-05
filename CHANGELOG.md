@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-12-05
+
 ### 고침
 - 마우스 휠로 볼륨을 바꿀 때, 영상을 불러오는 중(특히 미니 브라우저에서 세로 영상을 보낼 때 창이 마우스 밑으로 옮겨 오는 경우)이면 볼륨이 4% 로 떨어지고 더 키워지지 않던 것 — 휠도 방향키처럼 앱에 저장된 볼륨을 기준으로 바꿈
 
@@ -223,7 +225,8 @@
 - 설치 폴더에 LICENSE, THIRD_PARTY_NOTICES, LGPL 전문 포함
 - README, 기술 문서(구조·자막·릴리스·새 PC 개발 환경), 기여 안내, `scripts/setup-dev.ps1`
 
-[Unreleased]: ../../compare/v0.1.12...HEAD
+[Unreleased]: ../../compare/v0.1.13...HEAD
+[0.1.13]: ../../releases/tag/v0.1.13
 [0.1.12]: ../../releases/tag/v0.1.12
 [0.1.11]: ../../releases/tag/v0.1.11
 [0.1.10]: ../../releases/tag/v0.1.10

@@ -144,6 +144,16 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 
 ## 다음에 할 일 (추천 순서)
 
+**C. [2026-12-05 밤 — 바로 이어 할 것] 내 PC 파일 진행 막대 그림 미리보기 (사용자가 만들기로 정함, 아직 코드 없음)**
+- 할 일: 내 PC 파일도 막대에 마우스를 올리면 유튜브처럼 작은 장면 그림(SeekThumbBox, 가로 192 / 세로 높이 144)을 보인다. 지금은 시간 글자만.
+- 설계(정해 둔 것):
+  - 새 파일 `src/VidPlay.App/LocalThumbnailer.cs` — 같은 `_libVLC` 로 **보이지 않는 두 번째 MediaPlayer** 를 만들고 `SetVideoFormatCallbacks`(RV32, 칸 크기로 줄여 받음 — 192×h 또는 w×144, 짝수) + `SetVideoCallbacks`(lock/unlock/display, 버퍼는 AllocHGlobal) 로 그림을 메모리에 받는다. 미디어 옵션 `:no-audio` `:no-spu` `:input-fast-seek`(키프레임으로 빠르게) `:file-caching=30`(공유 폴더 제외).
+  - 순서: 처음 요청 → `:start-time` 으로 Play → 첫 그림이 오면 Pause. 다음 요청부터 멈춘 채 `Time` 만 바꿔 그림을 받음(libvlc 3 은 멈춘 채 이동해도 새 그림을 그린다 — **확인 필요**, 0.7초 안에 안 오면 Play→첫 그림에 Pause 로 대신). 요청은 마지막 것 하나만 기억(찾는 중이면 끝난 뒤 최신 것만).
+  - 콜백(vout 스레드) 안에서 libvlc 함수를 부르지 말 것(교착) — Pause 등은 UI 로 Post. 대리자(delegate)는 필드에 붙잡아 둔다(GC). 그림은 `WriteableBitmap(Bgra8888, AlphaFormat.Opaque)` 두 장을 번갈아 써서 `SeekThumb.Source` 를 바꾼다.
+  - 가볍게: 처음 막대에 올릴 때만 만들고, 15초 안 쓰면 · 다른 영상으로 바뀌면(`ClearSeekThumbs`) Stop+Dispose(백그라운드, 끝난 뒤 버퍼 해제). 앱을 끌 때는 Stop 만(ShutdownPlayer 와 같은 이유). 막대를 끄는 동안(`Seek.IsScrubbing`)은 큰 화면이 따라오므로 작은 그림은 그리지 않음. 소리만 있는 파일(`_videoW == 0`)은 그림 없음.
+  - `MainWindow.SeekPreview.cs` 의 `ShowSeekThumb` 에 내 PC 파일 갈래 추가(`SizeThumbBox(_videoW, _videoH)`), 그림이 오면 `_hoverFrac != null && SeekTip.IsVisible` 일 때만 `SeekThumb.Source` 교체.
+- 만든 뒤: 메모리 · CPU 측정(4K · HEVC 포함, 샘플은 samples/private) → 쓸지 사용자와 정함. 회전 메타데이터가 있는 휴대폰 영상의 방향도 확인.
+
 **B. [2026-12-05 — 진행 막대 미리보기 시험]** 확인함: ① 내 PC 파일(samples/private 의 샘플) — 끄는 동안 화면이 따라옴, 소리는 누른 순간부터 놓을 때까지 정확히 꺼짐(loopcap), 멈추고 누르고만 있어도 마지막 자리가 보임(건너뛴 자리를 잠시 뒤 한 번 더 이동). ② 유튜브 — 여러 위치에서 맞는 장면, 막대 양 끝에서도 영상 안에 머묾, 눌러 이동 정확. ③ 세로 영상 — 미리보기 칸을 영상 모양에 맞춤(가로 192 / 세로 높이 144), 그림 크기는 칸 넓이로 고름(세로 영상은 50×90 과 48×27 이 함께 옴) → 장면 전체가 보임. ④ 미리보기 없는 영상(내 PC 파일 위에 올리기) — 시간 글자만. 실제 커서가 벗어나면 미리보기가 사라짐. 시험 요령: 막대는 영상 위 겹침 창(본 창 말고 두 번째 Avalonia 창; 막대 y = 창 높이-61, x = 19..폭-19)에 있다. 마우스 올리기는 PostMessage 로 안 됨(바로 벗어남이 와서 미리보기가 꺼짐) → 실제 커서를 옮겨야 함(끝나면 제자리로). 누르기 · 끌기는 PostMessage 로 됨. 스크립트: scratchpad hover3.ps1, scrubtest.ps1. ⑤ 그림 미리 받아 두기(PrefetchSheetsAsync) — 재생이 3초 넘게 흐른 뒤 한 장씩 0.15초 사이를 두고 최대 MaxSheets 장, 영상 바뀌면 멈춤. 시험 영상에서 15장 3.5초, 그 뒤 소리 빠짐 0, 처음 올린 자리도 0.2초 안에 그림. **남은 제안(답 기다림):** 내 PC 파일용 작은 그림 미리보기(따로 작은 재생기 — 메모리 · CPU 재 보고 판단).
 
 **A. [완료 2026-12-04 밤, DESKTOP-7RGI27M — 0.1.7-dev, 아직 릴리스 안 함]** 사용설명서를 코드와 대조하다 찾은 앱 쪽 문제 4가지를 고침 (CHANGELOG [Unreleased]):

@@ -21,9 +21,13 @@ public partial class MainWindow
     private readonly LinkedList<(string Url, Bitmap Bmp)> _decoded = new();   // 풀어 둔 그림 (최근 것부터)
     private const int MaxDecoded = 3;
 
+    private LocalThumbnailer? _localThumbs;   // 내 PC 파일 미리보기 (처음 막대에 올릴 때 만든다)
+    private string? _localThumbPath;         // 지금 미리보기 칸에 있는 그림이 어느 파일 것인지
+
     /// <summary>ms 위치의 장면 칸을 미리보기에 놓는다. 보여 줄 그림이 있으면(또는 받는 중이면) true.</summary>
     private bool ShowSeekThumb(long ms)
     {
+        if (CurrentItem is { IsOnline: false } local) return ShowLocalThumb(local.Path, ms);
         if (CurrentItem is not { IsOnline: true } || CurrentYt?.Storyboard is not { } sb || sb.Locate(ms / 1000.0) is not { } at)
         {
             SeekThumbBox.IsVisible = false;
@@ -50,6 +54,37 @@ public partial class MainWindow
         }
         else { SeekThumbBox.IsVisible = false; return false; }   // 못 받음
         return true;
+    }
+
+    /// <summary>
+    /// 내 PC 파일: 보이지 않는 작은 재생기(LocalThumbnailer)에 그 시각 그림을 부탁한다. 그림이 올 때까지는 앞 그림을 그대로 둔다.
+    /// 막대를 끄는 동안에는 큰 화면이 그 자리를 따라오므로(OnSeekUser) 작은 그림은 그리지 않는다. 소리만 있는 파일도 없음.
+    /// </summary>
+    private bool ShowLocalThumb(string path, long ms)
+    {
+        long len = _mp.Length;
+        if (!_hasMedia || _videoW <= 0 || _videoH <= 0 || len <= 0 || Seek.IsScrubbing)
+        {
+            SeekThumbBox.IsVisible = false;
+            return false;
+        }
+        SeekThumbBox.IsVisible = true;
+        SizeThumbBox(_videoW, _videoH);
+        if (_localThumbPath != path) SeekThumb.Source = null;
+        if (_localThumbs == null)
+        {
+            _localThumbs = new LocalThumbnailer(_libVLC, _settings.HardwareDecoding);
+            _localThumbs.FrameReady += OnLocalThumb;
+        }
+        _localThumbs.Request(path, Math.Clamp(ms, 0, Math.Max(0, len - 500)));   // 맨 끝은 그림이 없을 수 있어 조금 앞
+        return true;
+    }
+
+    private void OnLocalThumb(string path, long ms, Bitmap bmp)
+    {
+        if (CurrentItem is not { IsOnline: false } it || it.Path != path) return;
+        _localThumbPath = path;
+        if (_hoverFrac != null && SeekTip.IsVisible && SeekThumbBox.IsVisible) SeekThumb.Source = bmp;
     }
 
     /// <summary>압축된 그림을 풀어 둔 것이 있으면 그것, 없으면 풀어서 최근 목록에 넣는다 (최대 MaxDecoded 장).</summary>
@@ -105,6 +140,8 @@ public partial class MainWindow
     private void ClearSeekThumbs()
     {
         SeekThumb.Source = null;
+        _localThumbs?.Release();   // 내 PC 파일 미리보기 재생기도 정리 (다음에 올릴 때 새 파일로)
+        _localThumbPath = null;
         _sheets.Clear();
         _sheetOrder.Clear();
         _decoded.Clear();

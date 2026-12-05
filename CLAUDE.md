@@ -21,6 +21,8 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 2. 실행: `dotnet run --project src\VidPlay.App`. 개발 빌드는 설치판과 설정 · 기록을 따로 쓴다 — `%APPDATA%\VidPlay-Dev`(settings.json · trace.log · error.log),
    `%LOCALAPPDATA%\VidPlay-Dev\browser`. 처음 켤 때 설치판 settings.json 을 한 번 복사.
 3. 모든 작업은 `main`. 마지막 정식 버전 **v0.1.15**(Release 에 설치 파일 + `VidPlay-Manual-0.1.15.pdf`), 지금 개발 버전 **0.1.16**.
+   0.1.16 에 들어갈 것(아직 릴리스 안 함): 내 PC 파일 진행 막대 그림 미리보기 — 아래 '다음에 할 일 C-결과'. 다음은 4K · HEVC 같은 다른 파일로 시험 → 사용자가 정하면 릴리스(사용설명서 · 그림 06 도 같이).
+   **VidPlay 와 VideoPlay 는 별개 프로젝트**(2026-12-05 사용자 결정) — 한쪽 변경을 다른 쪽에 옮기지 않는다. 버전 · 앱 이름 · 설정 폴더 · 설치 ID 도 따로.
 4. **저장소에 없는 것 — 이 PC 에서 USB 등으로 옮길 것**: `samples/private/` 통째로(.gitignore)
    - `test-notes.md` 시험 링크 · 목록(대외비), `tools/` 시험 도구(loopcap · avsync · 스크립트 · 설명서 그림 찍기 · 대화 PDF 만들기, 사용법은 tools/README.md),
      `claude-memory/` Claude 작업 규칙 메모(새 PC 의 `%USERPROFILE%\.claude\projects\<프로젝트 폴더>\memory\` 에 복사), 설명서 그림 원본, 샘플 영상.
@@ -144,7 +146,13 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 
 ## 다음에 할 일 (추천 순서)
 
-**C. [2026-12-05 밤 — 바로 이어 할 것] 내 PC 파일 진행 막대 그림 미리보기 (사용자가 만들기로 정함, 아직 코드 없음)**
+**C-결과. [2026-12-05 밤 — 만들고 시험함, 아직 릴리스 안 함 (CHANGELOG [Unreleased])]** `LocalThumbnailer.cs` + `MainWindow.SeekPreview.cs`(`ShowLocalThumb` · `OnLocalThumb`), 끌 때 `ShutdownPlayer` 에서 `Shutdown()`.
+- 아래 설계에서 바뀐 것: **`:start-time` 으로 열지 않는다** — 그러면 libvlc 가 시작 자리로 가기 전에 맨 앞 장면을 한 장 먼저 그려 첫 미리보기가 00:00 장면이었다. 지금은 맨 앞부터 Play → 첫 그림이 오면 Pause(그 그림은 버림) → `Paused` 이벤트(`_ready`) 뒤에 `Time` 이동. 멈춘 채 이동해도 libvlc 3 은 새 그림을 준다(확인함, 대신 받기 길은 남겨 둠). 이동 사이 최소 100ms(`MinGapMs`).
+- 측정(이 PC, 12스레드, 시험 영상은 앱 밖 도구로 만든 시각이 찍힌 MPEG-4 720p 2분 · 세로 720×1280 1분 — samples/private 에 둠, 키프레임 2초): 그림이 나오기까지 3~5ms, 맞는 장면(키프레임) 확인 — 가로 0:11→00:10.0, 0:59→00:58.0, 1:47→01:46.0, 세로 0:11→00:10.0, 0:47→00:46.0. 막대를 4초 동안 쭉 훑을 때 CPU 약 +0.7~0.9초(코어 하나의 약 20%), 메모리 쓰는 동안 +15~20MB, 15초 뒤 재생기 정리(로그 `[localthumb] idle -> release`). 본 영상 재생은 끊기지 않음.
+- 아직 못 해 본 것: 4K · HEVC · AV1 파일(이 PC 엔 샘플 없음 — 키프레임 간격이 긴 영상은 그림이 꽤 앞 장면일 수 있음), 회전 정보가 있는 휴대폰 영상, 공유 폴더 파일, 하드웨어 디코딩을 끈 설정.
+- 시험 도구(저장소에 없음 — `samples/private/tools/localthumb/` 에 둠): `hovertest.ps1`(개발판으로 파일 열기 → **플레이어 창을 잠시 맨 위로**(다른 창이 덮으면 그 창이 찍힘) → 실제 커서로 막대 여러 자리 → 앱 창만 찍기 · CPU/메모리), `mkvideo`(시각이 찍힌 시험 영상 만들기 — 이 libvlc 에는 x264 가 없어 MPEG-4(mp4v)로).
+
+**C. [2026-12-05 밤 — 설계 메모] 내 PC 파일 진행 막대 그림 미리보기 (사용자가 만들기로 정함)**
 - 할 일: 내 PC 파일도 막대에 마우스를 올리면 유튜브처럼 작은 장면 그림(SeekThumbBox, 가로 192 / 세로 높이 144)을 보인다. 지금은 시간 글자만.
 - 설계(정해 둔 것):
   - 새 파일 `src/VidPlay.App/LocalThumbnailer.cs` — 같은 `_libVLC` 로 **보이지 않는 두 번째 MediaPlayer** 를 만들고 `SetVideoFormatCallbacks`(RV32, 칸 크기로 줄여 받음 — 192×h 또는 w×144, 짝수) + `SetVideoCallbacks`(lock/unlock/display, 버퍼는 AllocHGlobal) 로 그림을 메모리에 받는다. 미디어 옵션 `:no-audio` `:no-spu` `:input-fast-seek`(키프레임으로 빠르게) `:file-caching=30`(공유 폴더 제외).

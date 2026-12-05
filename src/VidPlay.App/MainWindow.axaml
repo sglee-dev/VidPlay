@@ -220,7 +220,7 @@
                     <Canvas Height="0" VerticalAlignment="Top" IsHitTestVisible="False">
                       <Border x:Name="SeekTip" IsVisible="False" Background="#E6000000" CornerRadius="8" Padding="10,5" Canvas.Top="-34">
                         <StackPanel Spacing="4">
-                          <!-- 유튜브 장면 미리보기 (storyboard). 없으면 숨김 -->
+                          <!-- 장면 미리보기: 유튜브는 storyboard 그림, 내 PC 파일은 LocalThumbnailer. 없으면 숨김 -->
                           <Border x:Name="SeekThumbBox" IsVisible="False" CornerRadius="4" ClipToBounds="True" Width="192" Height="108" Background="#FF101010">
                             <Image x:Name="SeekThumb" Stretch="UniformToFill"/>
                           </Border>

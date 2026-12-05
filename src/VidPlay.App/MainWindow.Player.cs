@@ -856,6 +856,7 @@ public partial class MainWindow
         _tick.Stop();
         s_playerClosed = true;   // 이제부터 libvlc 이벤트로 미뤄 둔 UI 작업은 실행하지 않는다 (해제된 엔진을 건드려 죽던 문제)
         ExitLog("saved");
+        _localThumbs?.Shutdown();   // 미리보기용 작은 재생기도 멈춘다
         var mp = _mp;
         // libvlc 는 멈추기만 하고 해제(Dispose)하지 않는다. 해제하면, 끄는 동안 아직 남아 있는 타이머 · 미뤄 둔 작업 ·
         // 유튜브 받기 뒤 이어지는 작업이 _mp 를 건드릴 때 해제된 메모리를 읽어 프로그램이 통째로 죽는다(AccessViolation,

@@ -427,7 +427,7 @@ public partial class MainWindow : Window
             {
                 found = rel;
                 _update = rel;
-                UpdateBadge.Content = $"새 버전 {rel.Tag}";
+                ToolTip.SetTip(UpdateBadge, $"새 버전 {rel.Tag} — 누르면 설정에서 업데이트");
                 UpdateBadge.IsVisible = true;
                 UpdateStatus.Text = $"새 버전 {rel.Tag} 이(가) 있습니다. (현재 {AppVersion.Label})";
                 InstallUpdateButton.Content = "업데이트 창 열기";

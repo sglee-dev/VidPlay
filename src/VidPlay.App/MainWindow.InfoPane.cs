@@ -32,10 +32,13 @@ public partial class MainWindow
         };
         InfoCopyButton.Click += async (_, _) =>
         {
-            if (string.IsNullOrEmpty(InfoText.Text)) return;
+            // 제목 + 정보를 한 번에
+            var all = string.Join(Environment.NewLine + Environment.NewLine,
+                new[] { InfoTitle.IsVisible ? InfoTitle.Text : null, InfoText.Text }.Where(s => !string.IsNullOrEmpty(s)));
+            if (all.Length == 0) return;
             try
             {
-                if (Clipboard is { } cb) { await cb.SetTextAsync(InfoText.Text); ShowToast("clipboard-text","영상 정보를 복사했습니다", small: true); }
+                if (Clipboard is { } cb) { await cb.SetTextAsync(all); ShowToast("clipboard-text","영상 정보를 복사했습니다", small: true); }
             }
             catch { }
         };
@@ -52,6 +55,17 @@ public partial class MainWindow
         double want = Math.Clamp(_settings.InfoPaneHeight, InfoMin, max);
         if (Math.Abs(QueueSplit.RowDefinitions[2].Height.Value - want) > 0.5)
             QueueSplit.RowDefinitions[2].Height = new GridLength(want);
+    }
+
+    /// <summary>
+    /// 영상 정보 칸 맨 위의 영상 제목 (예전 위쪽 제목 줄을 없애고 여기로 옮김). 재생 중인 것이 없으면 숨긴다.
+    /// </summary>
+    private void SetInfoTitle(string? title)
+    {
+        bool has = !string.IsNullOrWhiteSpace(title);
+        if (InfoTitle.Text != title) InfoTitle.Text = title;
+        InfoTitle.IsVisible = has;
+        InfoTitleSep.IsVisible = has;
     }
 
     /// <summary>영상 정보 칸에서 쓰는 키: Ctrl+C · Ctrl+A · Ctrl+Insert(복사 · 전체 선택), Shift+방향키 · Home · End(선택 넓히기).</summary>

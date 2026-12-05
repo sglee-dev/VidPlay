@@ -660,7 +660,7 @@ public partial class MainWindow
     {
         if (_chromeAnimating > 0) return;
         // 상단 바: 12pt (아주 길면 10pt까지), 최대 3줄 / 영상 위 제목: 15 → 12pt, 최대 2줄
-        double barW = TopBar.Bounds.Width - 28 - 16 - (UpdateBadge.IsVisible ? UpdateBadge.Bounds.Width + 8 : 0);
+        double barW = TopBar.Bounds.Width - 28 - 16;   // 위쪽 제목 줄은 숨겨 두지만 PageTitle 크기 계산은 그대로 둔다
         FitText(PageTitle, barW, 12, 10, 3);
         // 영상 위 제목은 영상을 가리지 않게 작게 (14 → 12pt, 2줄). 폭은 TopOverlay 의 왼쪽 22 · 오른쪽 112 여백을 뺀 값.
         FitText(OverlayTitle, Overlay.Bounds.Width - 22 - 112, 14, 12, 2);

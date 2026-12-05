@@ -430,6 +430,7 @@ public partial class MainWindow
         OverlayTitle.Text = item.Title;
         SetWindowTitle(item.Title);
         if (PagePlayer.IsVisible) PageTitle.Text = item.Title;
+        SetInfoTitle(item.Title);   // 영상 정보 칸 맨 위 제목
         _settings.AddRecent(item.Path);
         SaveSettings();
         CloseGear();
@@ -536,6 +537,7 @@ public partial class MainWindow
         UpdateExitButtons();
         SetWindowTitle(null);
         if (PagePlayer.IsVisible) PageTitle.Text = "재생";
+        SetInfoTitle(null);
         RefreshRecent();
         UpdateChrome();
         ShowControls();
@@ -1654,7 +1656,8 @@ public partial class MainWindow
         bool onPlayer = PagePlayer.IsVisible;
         bool immersive = _fullscreen || _mini || (_theater && onPlayer);
         SetShown(Rail, !immersive, fade);
-        SetShown(TopBar, !immersive, fade);
+        // 위쪽 제목 줄은 쓰지 않는다 (2026-12-05) — 영상 제목은 영상 정보 칸 맨 위, 페이지 이름은 각 페이지 첫 줄. 그만큼 영상 칸이 커진다.
+        TopBar.IsVisible = false;
         SetShown(QueuePanel, onPlayer && !immersive && QueueWanted, fade);
         // 접어 둔 플레이리스트는 오른쪽에 좁은 띠로 남겨 다시 펼 수 있게 한다
         QueueStrip.IsVisible = onPlayer && !immersive && !QueueWanted;

@@ -268,6 +268,7 @@ public partial class MainWindow
         OverlayTitle.Text = v.Title;
         SetWindowTitle(v.Title);
         if (PagePlayer.IsVisible) PageTitle.Text = v.Title;
+        SetInfoTitle(v.Title);
         RefreshRecent();
         ShowOnlineInfo(item, v);   // 플레이리스트 아래 '영상 정보' 칸
 

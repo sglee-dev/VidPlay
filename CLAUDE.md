@@ -83,7 +83,7 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 
 - **v0.1.10 (2026-12-05)**: 진행 막대 미리보기 — 내 PC 파일은 끄는 동안 화면이 따라옴(0.15초 간격 + 건너뛴 마지막 자리는 잠시 뒤 한 번 더, 끄는 동안 소리 끔), 유튜브는 storyboard 그림(`YtStoryboard` · `MainWindow.SeekPreview.cs`, 칸 넓이로 고름, 칸을 영상 모양에 맞춤, 재생 3초 뒤 미리 받아 둠). 사용설명서 0.1.10(18쪽, 그림 06-seekpreview.png — Big Buck Bunny). 릴리스 뒤 VersionPrefix 0.1.11. 릴리스 직후 창 크기 시험(작은 창 736×519 · 보통 · 최대화 · 전체 화면 · 극장 · 미니)에서 미리보기는 모두 영상 안에 맞게 뜸. 그때 찾은 것: 마지막 storyboard 그림은 남은 칸만큼 작게 옴(예: 960×540 대신 640×180) → `YtStoryboard.CellRect` 로 칸 크기로 자르게 고침 → **v0.1.11 (2026-12-05)** 로 바로 냄(사용설명서 0.1.11, 18쪽). 릴리스 뒤 VersionPrefix 0.1.12. 시험 스크립트 주의: PowerShell 변수는 대소문자를 안 가림($h 와 $H, $b 와 $B 가 같은 변수).
 
-- **v0.1.9 (2026-12-05)**: 설치 후 바탕화면 바로 가기 질문(iss `CurStepChanged`, 조용한 설치 · 업데이트는 묻지 않음) · 제거 때 삭제, 연결 프로그램 작업 기본 해제(`Flags: unchecked`), 플레이어 하나만(`SingleInstance` Mutex + 파이프, 설정 `AllowMultipleInstances` 기본 false, 개발 빌드는 이름이 달라 설치본과 안 엮임), 이어보기 설정 기본 끔(`ResumePlayback` false, 끄면 위치 저장도 안 함). 이어보기 · 화질 바꾸기 시작은 `:start-time` + `:input-fast-seek`(키프레임, 뭉개짐 방지), `WatchStart` 는 '위치가 움직이는지'로 판단, 시작 페이드는 1초 안의 작은 전진만 시작으로 보고 페이드 전 소리 보정이 있으면 한 번 다시 맞춤. m4a 앞부분 받기 실패 시 재시도 → 직접 받기. 사용설명서 0.1.9 — 그림은 Big Buck Bunny(Blender 공식 채널 `aqz-KE-bpKQ`, CC BY 3.0) 흐림 없이 + 출처 표시. 싱크 측정 도구(scratchpad `avsync`, 화면 밝기/빨강 + 앱 소리 같은 시계): 처음 · 이어보기 · 이동 모두 +79~82ms 로 같음(시험 영상 `(대외비)`), 소리 속도 정확. 릴리스 뒤 VersionPrefix 0.1.10.
+- **v0.1.9 (2026-12-05)**: 설치 후 바탕화면 바로 가기 질문(iss `CurStepChanged`, 조용한 설치 · 업데이트는 묻지 않음) · 제거 때 삭제, 연결 프로그램 작업 기본 해제(`Flags: unchecked`), 플레이어 하나만(`SingleInstance` Mutex + 파이프, 설정 `AllowMultipleInstances` 기본 false, 개발 빌드는 이름이 달라 설치본과 안 엮임), 이어보기 설정 기본 끔(`ResumePlayback` false, 끄면 위치 저장도 안 함). 이어보기 · 화질 바꾸기 시작은 `:start-time` + `:input-fast-seek`(키프레임, 뭉개짐 방지), `WatchStart` 는 '위치가 움직이는지'로 판단, 시작 페이드는 1초 안의 작은 전진만 시작으로 보고 페이드 전 소리 보정이 있으면 한 번 다시 맞춤. m4a 앞부분 받기 실패 시 재시도 → 직접 받기. 사용설명서 0.1.9 — 그림은 Big Buck Bunny(Blender, CC BY 3.0) 흐림 없이 + 출처 표시. 싱크 측정 도구(scratchpad `avsync`, 화면 밝기/빨강 + 앱 소리 같은 시계): 처음 · 이어보기 · 이동 모두 +79~82ms 로 같음(시험 링크는 samples/private/test-notes.md — 대외비), 소리 속도 정확. 릴리스 뒤 VersionPrefix 0.1.10.
 
 - **v0.1.8 (2026-12-04 밤, DESKTOP-7RGI27M)**: 유튜브 소리 — HLS 소리(packed AAC)를 libvlc 3 이 첫 → 둘째 조각에서 0.12~0.14초 어긋나게 맞춰 끊김 · 잡음 → master 의 소리 트랙을 m4a 의 fMP4 HLS 목록(Core `FragmentedAudioHls` · `Mp4Index`, sidx → 바이트 구간)으로 바꾸고 m4a 는 중계기로(앞 2MB `WarmAsync`, `Clear(keep)`), 시작 페이드(`BeginStartFade` · 첫 재생은 소리 장치가 늦게 생겨 2ms 마다 볼륨 0 유지), 중간 시작은 `:start-time`. 다음 영상 미리 준비(`PrefetchNextIfReady`), 이어보기 30초(`MinResumeMs`), 끌어서 순서(`ListReorder`), 불러온 파일 자동 저장(`ListAutoSave`, .bak), 업데이트 진행 창(설치 `--warmup` · 한국어 · `UsePreviousLanguage=no`). 시험 도구: 앱 소리만 녹음(process loopback, scratchpad `loopcap`) — 남은 튐은 예전 방식에도 같은 자리 = 영상 내용. **알려진 문제**: 앱을 켜고 첫 재생에서 가끔 소리 앞 0.3~0.6초가 버려짐(페이드 전 무음 구간이라 끊김으로는 안 들림, 재현 불규칙). 개발 빌드 시험 스위치: VIDPLAY_PACKEDAUDIO · VLCLOGALL · VLCOPTS · LIBVLCOPTS · NETCACHE · RAWHLS. 릴리스 뒤 VersionPrefix 0.1.9.
 
@@ -128,7 +128,7 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 
 ## 다음에 할 일 (추천 순서)
 
-**B. [2026-12-05 — 진행 막대 미리보기 시험]** 확인함: ① 내 PC 파일(samples/private/BigBuckBunny_320x180.mp4) — 끄는 동안 화면이 따라옴, 소리는 누른 순간부터 놓을 때까지 정확히 꺼짐(loopcap), 멈추고 누르고만 있어도 마지막 자리가 보임(건너뛴 자리를 잠시 뒤 한 번 더 이동). ② 유튜브(Big Buck Bunny aqz-KE-bpKQ) — 0:31 · 3:42 · 10:03 에서 맞는 장면, 막대 양 끝에서도 영상 안에 머묾, 눌러 이동 정확. ③ 세로 영상((대외비), 2158×3840) — 미리보기 칸을 영상 모양에 맞춤(가로 192 / 세로 높이 144), 그림 크기는 칸 넓이로 고름(세로 영상은 50×90 과 48×27 이 함께 옴) → 장면 전체가 보임. ④ 미리보기 없는 영상(내 PC 파일 위에 올리기) — 시간 글자만. 실제 커서가 벗어나면 미리보기가 사라짐. 시험 요령: 막대는 영상 위 겹침 창(본 창 말고 두 번째 Avalonia 창; 막대 y = 창 높이-61, x = 19..폭-19)에 있다. 마우스 올리기는 PostMessage 로 안 됨(바로 벗어남이 와서 미리보기가 꺼짐) → 실제 커서를 옮겨야 함(끝나면 제자리로). 누르기 · 끌기는 PostMessage 로 됨. 스크립트: scratchpad hover3.ps1, scrubtest.ps1. ⑤ 그림 미리 받아 두기(PrefetchSheetsAsync) — 재생이 3초 넘게 흐른 뒤 한 장씩 0.15초 사이를 두고 최대 MaxSheets 장, 영상 바뀌면 멈춤. Big Buck Bunny 15장 3.5초, 그 뒤 소리 빠짐 0, 처음 올린 자리도 0.2초 안에 그림. **남은 제안(답 기다림):** 내 PC 파일용 작은 그림 미리보기(따로 작은 재생기 — 메모리 · CPU 재 보고 판단).
+**B. [2026-12-05 — 진행 막대 미리보기 시험]** 확인함: ① 내 PC 파일(samples/private 의 샘플) — 끄는 동안 화면이 따라옴, 소리는 누른 순간부터 놓을 때까지 정확히 꺼짐(loopcap), 멈추고 누르고만 있어도 마지막 자리가 보임(건너뛴 자리를 잠시 뒤 한 번 더 이동). ② 유튜브 — 여러 위치에서 맞는 장면, 막대 양 끝에서도 영상 안에 머묾, 눌러 이동 정확. ③ 세로 영상 — 미리보기 칸을 영상 모양에 맞춤(가로 192 / 세로 높이 144), 그림 크기는 칸 넓이로 고름(세로 영상은 50×90 과 48×27 이 함께 옴) → 장면 전체가 보임. ④ 미리보기 없는 영상(내 PC 파일 위에 올리기) — 시간 글자만. 실제 커서가 벗어나면 미리보기가 사라짐. 시험 요령: 막대는 영상 위 겹침 창(본 창 말고 두 번째 Avalonia 창; 막대 y = 창 높이-61, x = 19..폭-19)에 있다. 마우스 올리기는 PostMessage 로 안 됨(바로 벗어남이 와서 미리보기가 꺼짐) → 실제 커서를 옮겨야 함(끝나면 제자리로). 누르기 · 끌기는 PostMessage 로 됨. 스크립트: scratchpad hover3.ps1, scrubtest.ps1. ⑤ 그림 미리 받아 두기(PrefetchSheetsAsync) — 재생이 3초 넘게 흐른 뒤 한 장씩 0.15초 사이를 두고 최대 MaxSheets 장, 영상 바뀌면 멈춤. 시험 영상에서 15장 3.5초, 그 뒤 소리 빠짐 0, 처음 올린 자리도 0.2초 안에 그림. **남은 제안(답 기다림):** 내 PC 파일용 작은 그림 미리보기(따로 작은 재생기 — 메모리 · CPU 재 보고 판단).
 
 **A. [완료 2026-12-04 밤, DESKTOP-7RGI27M — 0.1.7-dev, 아직 릴리스 안 함]** 사용설명서를 코드와 대조하다 찾은 앱 쪽 문제 4가지를 고침 (CHANGELOG [Unreleased]):
    1. 협찬 구간 알림 라벨 '광고' → '협찬'(`SkipSegment.Label`, 기본값 '협찬 · 홍보').
@@ -139,7 +139,7 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 
 0. **[2026-12-04 설치 파일 시험 — 이어서 할 것]** `make-installer.ps1` 로 VidPlay-Setup-0.1.0.exe(54.9MB) 생성, 테스트 89개 통과. `/VERYSILENT /CURRENTUSER` 설치 확인: `%LOCALAPPDATA%ProgramsVidPlay`(200MB, libvlc 64비트만 322개), 시작 메뉴, 제거 항목, 연결 프로그램(.mp4 OpenWithProgids) 정상. **이 PC 에는 지금 설치된 상태**(제거 시험은 아직).
    - [해결됨] 설치된 앱에서 무작위 세로 영상이 0:00 에서 멈추던 문제: 더빙 음성이 여러 개인 영상의 HLS 를 libvlc 3 이 열지 못하고 바로 끝남 → 더빙이 여러 개면 처음부터 따로 받는 방식, HLS 가 15초 안에 0:00 에서 끝나면 자동으로 따로 받는 방식으로 다시 재생(`RetryWithoutHlsIfInstantEnd`). 개발 빌드 · 설치본 모두 재생 확인.
-   - 할 일: 제거 시험(`unins000.exe /VERYSILENT` 뒤 폴더 · 레지스트리 · 시작 메뉴가 지워지는지), 로컬 파일 재생 시험(샘플 영상 필요: Blender Big Buck Bunny 를 받아 `samples/private/` 에 둘지 사용자에게 먼저 물어볼 것).
+   - 할 일: 제거 시험(`unins000.exe /VERYSILENT` 뒤 폴더 · 레지스트리 · 시작 메뉴가 지워지는지), 로컬 파일 재생 시험(샘플 영상은 `samples/private/` — 새로 받을 때는 사용자에게 먼저 물어볼 것).
    - **시험 규칙**: 유튜브 시험은 사용자가 준 링크를 쓰지 말고, 매번 검색(`yt-dlp "ytsearch8:<무작위 검색어>" --print "%(id)s|%(width)s|%(height)s|%(duration)s|%(is_live)s"`)으로 세로 1개 · 가로 1개를 무작위로 골라 쓴다.
 1. **[해결됨] 유튜브 소리**: 영상 · 소리를 따로 받던 방식(input-slave)은 4K 에서 소리가 늦게 와 버려졌다 → 유튜브 HLS(m3u8, 영상 · 소리 한 묶음)가 있으면 그걸로 재생하도록 바꿈(`UseHls`). 측정: 드라마 · BBB 20초 동안 버려진 소리 0. HLS 는 최대 1080p(영상에 따라 VP9 4K 가능)이고 더빙 음성을 고르면 예전 방식으로 돌아감 —  음소거 버튼이 거꾸로 되던 문제도 고침(설정을 기준으로 재생 시작마다 다시 적용). 2026-12-03 밤 확인: 드라마 자동(HLS) · BBB 4K 직접 선택(HLS, adaptive-maxheight=2160) · MrBeast 한국어 더빙(따로 받는 방식) 모두 소리 켜짐 · 20초 동안 20초 진행 · 버려진 소리 0 · 오류 0.
 2. [해결됨] 드라마 재생이 느리게 진행되던 것: HLS 로 바꾼 뒤 20초 동안 20초 진행 확인 (2026-12-03 밤)
@@ -150,7 +150,7 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 
 ## 테스트용 영상
 
-저장소에는 영상이 없다. Big Buck Bunny (CC BY 3.0, https://peach.blender.org/download/) 를 받아
+저장소에는 영상이 없다. 저작권 문제 없는 샘플 영상(목록은 samples/private/test-notes.md — 대외비)을 받아
 `samples/private/` (git 무시 폴더) 에 두고, 같은 이름의 `.srt` 를 만들어 자막 자동 표시를 확인한다.
 
 ## 이번 작업 기록

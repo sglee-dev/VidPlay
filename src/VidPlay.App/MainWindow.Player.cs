@@ -182,7 +182,9 @@ public partial class MainWindow
         Overlay.PointerWheelChanged += (_, e) =>
         {
             if (!_hasMedia || GearPanel.IsPointerOver) return;
-            SetVolume(_mp.Volume + (e.Delta.Y > 0 ? 5 : -5), toast: true);
+            // 기준은 앱 설정 볼륨(방향키와 같음). libvlc 의 _mp.Volume 은 소리 출력이 아직 없으면 -1,
+            // 시작 전 무음 · 페이드 중에는 줄어든 값이라 그걸 기준으로 하면 4% 로 떨어져 멈췄다.
+            SetVolume(_settings.Volume + (e.Delta.Y > 0 ? 5 : -5), toast: true);
             e.Handled = true;
         };
         Overlay.SizeChanged += (_, _) => { UpdateFill(); ApplySubtitleStyle(); UpdateControlVisibility(); };

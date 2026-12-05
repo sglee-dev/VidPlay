@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-05
+
 ### 고침
 - 유튜브: 앞서 미리 준비했거나 봤던 영상으로 돌아오면(미니 브라우저에서 추가한 링크 등) 영상은 나오는데 소리가 안 나던 것 — 앱 안 중계가 그 영상의 소리 주소를 지운 뒤에도 예전 소리 목록을 그대로 썼음. 이제 주소가 지워졌으면 소리 목록을 새로 만든다
 
@@ -228,7 +230,8 @@
 - 설치 폴더에 LICENSE, THIRD_PARTY_NOTICES, LGPL 전문 포함
 - README, 기술 문서(구조·자막·릴리스·새 PC 개발 환경), 기여 안내, `scripts/setup-dev.ps1`
 
-[Unreleased]: ../../compare/v0.1.13...HEAD
+[Unreleased]: ../../compare/v0.1.14...HEAD
+[0.1.14]: ../../releases/tag/v0.1.14
 [0.1.13]: ../../releases/tag/v0.1.13
 [0.1.12]: ../../releases/tag/v0.1.12
 [0.1.11]: ../../releases/tag/v0.1.11

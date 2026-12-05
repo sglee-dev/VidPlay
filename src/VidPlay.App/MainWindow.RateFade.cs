@@ -86,19 +86,20 @@ public partial class MainWindow
         t.Start();
     }
 
-    // ---------- 시작할 때 소리 부드럽게 ----------
-    private volatile bool _startFadePending;
-    private long _startFadeFrom;
+    // ---------- 시작할 때 소리 ----------
+    private volatile bool _startHoldPending;
+    private long _startFrom;
 
     /// <summary>
-    /// 재생을 시작하기 직전: 소리를 0 으로 두고, 재생이 실제로 흐르기 시작하면(OnTick → CheckStartFade) 0.25초에 걸쳐 키운다.
-    /// 소리가 나오는 순간 장치가 큰 소리로 시작했다가 볼륨이 적용되거나, 첫 소리 조각이 0 이 아닌 값에서 시작하면 '칙' 하고 튀었다.
+    /// 재생을 시작하기 직전: 소리를 0 으로 붙잡아 두고, 재생이 실제로 흐르기 시작하면(OnTick → CheckStartSound) 바로 원래 볼륨으로 돌린다.
+    /// 소리가 나오는 순간 장치가 큰 소리로 시작했다가 볼륨이 적용되거나, 앞 영상의 남은 소리가 새면 '칙' 하고 튀었다.
+    /// (예전에는 0.25초에 걸쳐 키웠으나 2026-12-05 사용자 요청으로 뺌 — 붙잡아 두기와 시작 싱크 맞추기는 그대로)
     /// </summary>
     private int _audioCorrections;      // libvlc 소리 시각 보정 횟수 (Log 이벤트에서 셈)
     private int _correctionsAtStart;
     private bool _startResynced;
 
-    private void BeginStartFade()
+    private void BeginStartHold()
     {
         _correctionsAtStart = Volatile.Read(ref _audioCorrections);
         _startResynced = false;
@@ -106,10 +107,10 @@ public partial class MainWindow
         _fadeTimer?.Stop();
         _fadeTimer = null;
         _rateGain = 0;
-        _startFadePending = true;
-        _startFadeFrom = -1;
+        _startHoldPending = true;
+        _startFrom = -1;
         ApplyAudioState();
-        HoldSilentUntilFade();
+        HoldSilentUntilStart();
     }
 
     private int _silenceGen;
@@ -117,16 +118,16 @@ public partial class MainWindow
     /// <summary>
     /// 처음 재생(앱을 켠 뒤 첫 영상)에는 libvlc 의 소리 출력 장치가 아직 없어 볼륨 0 이 먹지 않는다(get_volume = -1).
     /// 장치는 재생이 시작될 때 기본 볼륨으로 만들어져 처음 몇 ms 가 크게 나왔다가 0 으로 떨어지고 → '칙' 잡음.
-    /// 그래서 페이드가 시작될 때까지(최대 8초) 뒤에서 2ms 마다 볼륨을 0 으로 맞춰, 장치가 생기자마자 조용하게 한다.
+    /// 그래서 재생이 흐르기 시작할 때까지(최대 8초) 뒤에서 2ms 마다 볼륨을 0 으로 맞춰, 장치가 생기자마자 조용하게 한다.
     /// </summary>
-    private void HoldSilentUntilFade()
+    private void HoldSilentUntilStart()
     {
         int gen = ++_silenceGen;
         var mp = _mp;
         _ = Task.Run(async () =>
         {
             var until = DateTime.UtcNow.AddSeconds(8);
-            while (gen == Volatile.Read(ref _silenceGen) && _startFadePending && DateTime.UtcNow < until && !s_playerClosed)
+            while (gen == Volatile.Read(ref _silenceGen) && _startHoldPending && DateTime.UtcNow < until && !s_playerClosed)
             {
                 try { if (mp.Volume != 0) mp.Volume = 0; } catch { return; }
                 await Task.Delay(2);
@@ -134,39 +135,46 @@ public partial class MainWindow
         });
     }
 
-    /// <summary>OnTick 에서: 재생 위치가 처음 움직이면 소리를 키운다. 멈춘 채 끝났으면(오류 등) 바로 원래대로.</summary>
-    private void CheckStartFade()
+    /// <summary>OnTick 에서: 재생 위치가 처음 움직이면 소리를 원래 볼륨으로. 멈춘 채 끝났으면(오류 등) 바로 원래대로.</summary>
+    private void CheckStartSound()
     {
-        if (!_startFadePending) return;
+        if (!_startHoldPending) return;
         var st = _mp.State;
         if (st is VLCState.Stopped or VLCState.Ended or VLCState.Error || !_hasMedia)
         {
-            _startFadePending = false;
+            _startHoldPending = false;
             if (_fadeTimer == null) { _rateGain = 1; ApplyAudioState(); }
             return;
         }
         if (st != VLCState.Playing) return;
         long t = _mp.Time;
-        if (_startFadeFrom < 0) { _startFadeFrom = t; return; }   // 처음 본 위치에서 한 번 더 움직이면
+        if (_startFrom < 0) { _startFrom = t; return; }   // 처음 본 위치에서 한 번 더 움직이면
         // 실제로 흐르기 시작한 것만 '시작'으로 본다: 조금씩(1초 안) 앞으로 갈 때.
         // 이어보기(키프레임에서 시작)는 처음에 0 → 58.7초처럼 위치가 '건너뛰는데', 그걸 시작으로 보면 소리가 나오기도 전에
-        // 페이드가 끝나 그 뒤의 소리 보정(버림 · 늘이기)이 그대로 들렸다. 건너뛰면 기준만 새로 잡는다.
-        if (t <= _startFadeFrom || t - _startFadeFrom > 1000) { _startFadeFrom = t; return; }
+        // 소리를 켜 그 뒤의 소리 보정(버림 · 늘이기)이 그대로 들렸다. 건너뛰면 기준만 새로 잡는다.
+        if (t <= _startFrom || t - _startFrom > 1000) { _startFrom = t; return; }
         // 소리가 아직 0 인 동안 libvlc 가 소리 시각을 보정했다면(소리 장치가 영상보다 늦게 시작 → 버리거나 빠르게 늘여 따라잡음)
-        // 그 보정이 페이드 뒤까지 이어져 '잡음'으로 들린다 → 그 자리로 한 번 다시 이동해(소리 장치는 이미 켜져 있음) 처음부터 맞춘다.
+        // 그 보정이 소리를 켠 뒤까지 이어져 '잡음'으로 들린다 → 그 자리로 한 번 다시 이동해(소리 장치는 이미 켜져 있음) 처음부터 맞춘다.
         if (!_startResynced && Volatile.Read(ref _audioCorrections) > _correctionsAtStart)
         {
             _startResynced = true;
-            long at = Math.Max(0, _startFadeFrom);
+            long at = Math.Max(0, _startFrom);
             System.Diagnostics.Trace.WriteLine($"[audio] start corrections {Volatile.Read(ref _audioCorrections) - _correctionsAtStart} -> resync at {at}");
             _mp.Time = at;
-            _startFadeFrom = -1;
+            _startFrom = -1;
             _correctionsAtStart = Volatile.Read(ref _audioCorrections);
             return;
         }
-        _startFadePending = false;
-        if (_fadeTimer == null)
-            FadeGain(1, 250, () => System.Diagnostics.Trace.WriteLine($"[audio] start fade-in done at t={_mp.Time} volume={_mp.Volume}"));
+        _startHoldPending = false;
+        Interlocked.Increment(ref _silenceGen);   // 볼륨 0 붙잡기(뒤 2ms 반복)를 먼저 멈춘다
+        if (_fadeTimer == null)   // 배속 페이드가 진행 중이면 그쪽이 볼륨을 되돌린다
+        {
+            _rateGain = 1;
+            ApplyAudioState();
+            // 붙잡기 반복이 마침 한 바퀴를 도는 중이었다면 방금 켠 볼륨을 다시 0 으로 만들 수 있다 → 잠깐 뒤 한 번 더 맞춘다
+            DispatcherTimer.RunOnce(() => { if (!_startHoldPending && _fadeTimer == null && _hasMedia) ApplyAudioState(); }, TimeSpan.FromMilliseconds(40));
+            System.Diagnostics.Trace.WriteLine($"[audio] start sound on at t={_mp.Time}");
+        }
     }
 
     /// <summary>속도를 바꾼 직후 3초 동안은 버려진 소리를 '소리 밀림'으로 보지 않는다 (속도 전환 때 생기는 정상 현상).</summary>

@@ -85,7 +85,7 @@ public partial class MainWindow
             // 소리 감시: 늦게 도착해 버려지는 소리 조각 수를 센다 (OnTick 에서 많으면 다시 맞춤)
             if (e.Message != null && e.Message.StartsWith("buffer too late", StringComparison.Ordinal))
                 Interlocked.Increment(ref _audioDrops);
-            // 소리 시각 보정(버림 · 빈 소리 · 늘이기/줄이기): 시작할 때 생기면 CheckStartFade 가 한 번 다시 맞춘다
+            // 소리 시각 보정(버림 · 빈 소리 · 늘이기/줄이기): 시작할 때 생기면 CheckStartSound 가 한 번 다시 맞춘다
             if (e.Message != null && (e.Message.StartsWith("buffer too late", StringComparison.Ordinal)
                 || e.Message.StartsWith("playback too", StringComparison.Ordinal) || e.Message.StartsWith("playback way too", StringComparison.Ordinal)))
                 Interlocked.Increment(ref _audioCorrections);
@@ -455,7 +455,7 @@ public partial class MainWindow
                 // 재생 지연을 짧게: 속도를 바꿀 때 소리 끊김이 지연 길이에 비례한다 (MainWindow.RateFade.cs)
                 // (네트워크 공유 폴더 \\서버\... 는 읽기가 느릴 수 있어 기본값 그대로)
                 if (!path.StartsWith(@"\\", StringComparison.Ordinal)) media.AddOption($":file-caching={LocalFileCachingMs}");
-                BeginStartFade();
+                BeginStartHold();
                 _mp.Play(media);
             }
             if (Math.Abs(_rate - 1f) > 0.001f) _mp.SetRate(_rate);
@@ -788,7 +788,7 @@ public partial class MainWindow
         // 약 10초마다 이어보기 위치 저장 (타이머 간격이 바뀌어도 시간 기준으로)
         if (DateTime.UtcNow - _lastResumeSave >= TimeSpan.FromSeconds(10)) { _lastResumeSave = DateTime.UtcNow; SaveResume(); }
         _saveCounter++;
-        CheckStartFade();   // 시작할 때 소리를 0 에서 부드럽게 키움
+        CheckStartSound();   // 시작할 때: 재생이 흐르기 시작하면 붙잡아 둔 소리를 원래 볼륨으로
         YtMarkProgress();
         PrefetchNextIfReady();   // 온라인 영상이 잘 흐르면 다음 영상 정보를 미리
 #if DEBUG

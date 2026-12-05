@@ -672,7 +672,7 @@ public partial class MainWindow
                 opts.AddRange(extra.Split(';', StringSplitOptions.RemoveEmptyEntries));
 #endif
             YtMark("play called");
-            BeginStartFade();
+            BeginStartHold();
             using (var media = new Media(_libVLC, src, opts.ToArray()))
                 _mp.Play(media);
             if (Math.Abs(_rate - 1f) > 0.001f) _mp.SetRate(_rate);

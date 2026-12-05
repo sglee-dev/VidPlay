@@ -87,6 +87,8 @@ dotnet test tests\VidPlay.Tests               # 단위 테스트 (Core 만 대�
 
 ## 현재 상태 (2026-12-05 기준)
 
+- **[개발 중 0.1.15] 시작 페이드 뺌 (2026-12-05, 사용자 요청)**: `MainWindow.RateFade.cs` — 0.25초 `FadeGain(1, 250)` 대신 재생이 흐르면 바로 볼륨(`CheckStartSound`). 이름 정리: BeginStartFade→`BeginStartHold`, HoldSilentUntilFade→`HoldSilentUntilStart`, CheckStartFade→`CheckStartSound`. 붙잡기 반복과 겹쳐 0 으로 되돌아가지 않게 `_silenceGen` 먼저 올리고 40ms 뒤 한 번 더 적용. 로그 표시는 `[audio] start sound on`(예전 `start fade-in done` — 시험 스크립트 대기 조건도 바꿀 것). 측정: 시작 3초 잡음 0 · 끊김 0, 3회.
+
 - **v0.1.14 (2026-12-05)**: 다시 돌아온 유튜브 영상에서 소리가 안 나던 것 — 미리 준비 · 이미 본 영상의 소리 목록(HLS clean)이 가리키는 중계 주소를 다른 영상 재생 때 `Relay.Clear` 가 지움 → `ChunkedRelay.Has` 로 확인해 지워졌으면 목록을 새로 만듦(`MainWindow.YouTube.cs`). 증상: `adaptive: Failed to create demuxer … Unknown` 뒤 볼륨 -1(소리 출력 없음). 알 수 없는 것: cmd 에서 켠 개발판이 기록 · 설정을 못 쓰던 일(원인 미확인). 사용설명서 0.1.14. 릴리스 뒤 VersionPrefix 0.1.15.
 
 - **v0.1.13 (2026-12-05)**: 마우스 휠 볼륨을 `_settings.Volume` 기준으로(예전 `_mp.Volume` 은 소리 출력 전 -1 → 4% 로 떨어져 멈춤). 사용설명서 0.1.13(18쪽). 릴리스 뒤 VersionPrefix 0.1.14.
